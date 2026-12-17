@@ -1,4 +1,4 @@
-import { NOTE_COLORS, NOTE_DEFAULTS } from "@easydraw/document-model";
+import { NOTE_COLORS, NOTE_DEFAULTS } from "@easydraw/document-model/note";
 import type {
   Arrowhead,
   FillStyle,

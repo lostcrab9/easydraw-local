@@ -112,7 +112,6 @@ export const exportCanvas = async (
       elements,
       {
         exportBackground,
-        exportWithDarkMode: appState.exportWithDarkMode,
         viewBackgroundColor,
         exportPadding,
         exportScale: appState.exportScale,

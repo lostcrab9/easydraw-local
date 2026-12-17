@@ -100,6 +100,7 @@
     "ungroup": "解除编组",
     "collaborators": "协作者",
     "showGrid": "显示网格",
+    "toggleGrid": "切换网格",
     "addToLibrary": "添加到素材库中",
     "removeFromLibrary": "从素材库中移除",
     "libraryLoadingMessage": "正在加载素材库…",
@@ -120,6 +121,7 @@
     "share": "分享",
     "showStroke": "显示描边颜色选择器",
     "showBackground": "显示背景颜色选择器",
+    "showFonts": "显示字体选择器",
     "toggleTheme": "切换主题",
     "personalLib": "个人素材库",
     "canvasLib": "EasyDraw 素材库",
@@ -358,6 +360,8 @@
     "click": "单击",
     "deepSelect": "深度选择",
     "deepBoxSelect": "在方框内深度选择并避免拖拽",
+    "createFlowchart": "从普通元素创建流程图",
+    "navigateFlowchart": "在流程图节点间导航",
     "curvedArrow": "曲线箭头",
     "curvedLine": "曲线",
     "documentation": "文档",
@@ -374,13 +378,15 @@
     "shortcuts": "快捷键列表",
     "textFinish": "完成编辑 (文本编辑器)",
     "textNewLine": "添加新行(文本编辑器)",
-    "title": "帮助",
+    "title": "快捷键",
     "view": "视图",
     "zoomToFit": "缩放以适应所有元素",
     "zoomToSelection": "缩放到选区",
     "toggleElementLock": "锁定/解锁",
     "movePageUpDown": "上下移动页面",
-    "movePageLeftRight": "左右移动页面"
+    "movePageLeftRight": "左右移动页面",
+    "cropStart": "裁剪图像",
+    "cropFinish": "完成图像裁剪"
   },
   "clearCanvasDialog": {
     "title": "清除画布"
@@ -426,7 +432,6 @@
     "label": {
       "withBackground": "背景",
       "onlySelected": "仅选中",
-      "darkMode": "深色模式",
       "embedScene": "包含画布数据",
       "scale": "缩放比例",
       "padding": "内边距"
@@ -472,8 +477,8 @@
     "addedToLibrary": "已添加到素材库",
     "copyStyles": "已复制样式",
     "copyToClipboard": "已复制到剪贴板",
-    "copyToClipboardAsPng": "{{exportSelection}}已复制为 PNG（{{exportColorScheme}}）",
-    "copyToClipboardAsSvg": "{{exportSelection}}已复制为 SVG（{{exportColorScheme}}）",
+    "copyToClipboardAsPng": "{{exportSelection}}已复制为 PNG",
+    "copyToClipboardAsSvg": "{{exportSelection}}已复制为 SVG",
     "fileSaved": "文件已保存",
     "fileSavedToFilename": "已保存到 {filename}",
     "canvas": "画布",
@@ -557,5 +562,11 @@
     "description": "目前仅支持<flowchartLink>流程图</flowchartLink>、<sequenceLink>序列图</sequenceLink>和<classLink>类图</classLink>。其他类型在 EasyDraw 中将以图像呈现。",
     "syntax": "Mermaid 语法",
     "preview": "预览"
+  },
+  "search": {
+    "title": "在画布中查找"
+  },
+  "commandPalette": {
+    "title": "命令面板"
   }
 }

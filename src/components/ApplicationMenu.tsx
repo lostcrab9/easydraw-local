@@ -12,7 +12,6 @@ interface Props {
   newProject: () => Promise<void>;
   openProject: () => Promise<void>;
   saveProject: (saveAs?: boolean) => Promise<void>;
-  setSettingsOpen: Setter<boolean>;
   undo: () => void;
   redo: () => void;
   snapshot: ControllerSnapshot;
@@ -20,7 +19,7 @@ interface Props {
   setLeftPanelOpen: Setter<boolean>;
   setCanvasZoom: (zoom: number) => void;
 }
-export function ApplicationMenu({ t, openAppMenu, setOpenAppMenu, newProject, openProject, saveProject, setSettingsOpen, undo, redo, snapshot, leftPanelOpen, setLeftPanelOpen, setCanvasZoom }: Props) {
+export function ApplicationMenu({ t, openAppMenu, setOpenAppMenu, newProject, openProject, saveProject, undo, redo, snapshot, leftPanelOpen, setLeftPanelOpen, setCanvasZoom }: Props) {
 
 return <>
       <header className="menu-bar" aria-label={t("应用菜单")}>
@@ -79,16 +78,6 @@ return <>
                 }}
               >
                 <span>{t("另存项目")}</span><kbd>Ctrl Shift S</kbd>
-              </button>
-              <span className="menu-separator" />
-              <button
-                role="menuitem"
-                onClick={() => {
-                  setOpenAppMenu(null);
-                  setSettingsOpen(true);
-                }}
-              >
-                <span>{t("设置…")}</span>
               </button>
             </div>
           )}

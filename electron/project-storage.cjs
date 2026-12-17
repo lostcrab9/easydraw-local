@@ -4,6 +4,7 @@ const crypto = require("node:crypto");
 const fs = require("node:fs/promises");
 const fsSync = require("node:fs");
 const AdmZip = require("adm-zip");
+const { dialog } = require("electron");
 
 const MAX_PROJECT_BYTES = 512 * 1024 * 1024;
 const MAX_JSON_BYTES = 64 * 1024 * 1024;
@@ -55,9 +56,9 @@ const atomicWriteJson = async (targetPath, value) => {
   return data;
 };
 
-exports.createProjectStorage = ({ localeText, windowForEvent, smokeProjectPath, projectDialog }) => {
-  // Pure storage operations and tests do not need an installed Electron binary.
-  const getProjectDialog = () => projectDialog ?? require("electron").dialog;
+exports.createProjectStorage = ({ localeText, windowForEvent, smokeProjectPath, projectDialog = dialog, onProjectOpened = () => {} }) => {
+  // A failing recent list must never fail opening or saving the project itself.
+  const remember = (projectPath) => Promise.resolve().then(() => onProjectOpened(projectPath)).catch(() => {});
   // Public project paths stay stable; asset callers only see their authorized working directory.
   const authorizedProjects = new Map();
   const temporaryDirectories = new Set();
@@ -157,7 +158,7 @@ exports.createProjectStorage = ({ localeText, windowForEvent, smokeProjectPath, 
       }
       let selectedPath = requestedPath ?? smokeProjectPath;
       if (!selectedPath) {
-        const result = await getProjectDialog().showOpenDialog(windowForEvent(event), {
+        const result = await projectDialog.showOpenDialog(windowForEvent(event), {
           title: localeText("打开 EasyDraw 项目", "Open EasyDraw project"),
           buttonLabel: localeText("打开项目", "Open project"),
           properties: ["openFile"],
@@ -174,13 +175,14 @@ exports.createProjectStorage = ({ localeText, windowForEvent, smokeProjectPath, 
         throw new Error(localeText("仅支持 .edw 单文件项目", "Only single-file .edw projects are supported"));
       }
       const document = await openArchive(projectPath);
+      await remember(projectPath);
       return { projectPath, document };
     });
 
     ipcMain.handle("easydraw:project:save-as", async (event, { suggestedName, sourceProjectPath, document }) => {
       let selectedPath = smokeProjectPath;
       if (!selectedPath) {
-        const result = await getProjectDialog().showSaveDialog(windowForEvent(event), {
+        const result = await projectDialog.showSaveDialog(windowForEvent(event), {
           title: localeText("项目另存为", "Save project as"),
           defaultPath: normalizeProjectPath(suggestedName || localeText("未命名原型", "Untitled prototype")),
           buttonLabel: localeText("保存项目", "Save project"),
@@ -210,6 +212,7 @@ exports.createProjectStorage = ({ localeText, windowForEvent, smokeProjectPath, 
       }
       await saveArchive(projectPath, root, document);
       authorizedProjects.set(projectPath, root);
+      await remember(projectPath);
       return { projectPath };
     });
 

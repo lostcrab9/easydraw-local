@@ -396,7 +396,6 @@
     "label": {
       "withBackground": "Tło",
       "onlySelected": "Tylko wybrane",
-      "darkMode": "Tryb ciemny",
       "embedScene": "Osadź scenę",
       "scale": "Skala",
       "padding": "Dopełnienie"
@@ -438,7 +437,7 @@
     "addedToLibrary": "Dodano do biblioteki",
     "copyStyles": "Skopiowano style.",
     "copyToClipboard": "Skopiowano do schowka.",
-    "copyToClipboardAsPng": "Skopiowano {{exportSelection}} do schowka jako PNG\n({{exportColorScheme}})",
+    "copyToClipboardAsPng": "Skopiowano {{exportSelection}} do schowka jako PNG",
     "fileSaved": "Zapisano plik.",
     "fileSavedToFilename": "Zapisano jako {filename}",
     "canvas": "płótno",

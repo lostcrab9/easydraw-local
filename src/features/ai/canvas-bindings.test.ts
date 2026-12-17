@@ -2,7 +2,7 @@ import "./engine-test-globals";
 import { describe, it, expect, beforeAll } from "vitest";
 import { setCustomTextMetricsProvider } from "@easydraw/canvas-engine/editor/element/textMeasurements";
 import { getHoveredElementForBinding } from "@easydraw/canvas-engine/editor/element/binding";
-import { createNativeElement, normalizeSceneElements, type EasyDrawElement } from "@easydraw/document-model";
+import { createNativeElement, normalizeSceneElements, type EasyDrawElbowArrowElement, type EasyDrawElement } from "@easydraw/document-model";
 import { ApplyOperationsSchema, createInitialDocument, type ProjectDocument } from "../../core/protocol";
 import { executeCanvasOperations } from "../../core/canvas-commands";
 import { reconcileCanvasBindings } from "./canvas-runtime";
@@ -44,10 +44,10 @@ describe("connectors bound to pages", () => {
 
 describe("elbow arrows written through commands", () => {
   beforeAll(() => setCustomTextMetricsProvider({ getLineWidth: text => text.length * 10 }));
-  type Arrow = Extract<EasyDrawElement, { type: "arrow" }>;
+  type Arrow = EasyDrawElbowArrowElement;
   const orthogonal = (points: readonly (readonly number[])[]) => points.slice(1).every(([x, y], i) => x === points[i][0] || y === points[i][1]);
   const write = (document: ProjectDocument, operations: unknown[]) => {
-    const { draft } = executeCanvasOperations(document, ApplyOperationsSchema.parse({ documentId: document.projectId, canvasId: document.activeCanvasId!, baseRevision: 0, requestId: "w", label: "W", operations }), new Map());
+    const { draft } = executeCanvasOperations(document, ApplyOperationsSchema.parse({ documentId: document.projectId, canvasId: document.activeCanvasId!, baseRevision: 0, requestId: "w", label: "W", hasMore: false, operations }), new Map());
     reconcileCanvasBindings(document, draft);
     return draft;
   };

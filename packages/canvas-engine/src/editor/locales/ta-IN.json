@@ -396,7 +396,6 @@
     "label": {
       "withBackground": "பின்னணி",
       "onlySelected": "தேர்ந்ததை மட்டும்",
-      "darkMode": "இருள் பயன்முறை",
       "embedScene": "காட்சியை உட்பொதி",
       "scale": "அளவுகோல்",
       "padding": ""
@@ -438,7 +437,7 @@
     "addedToLibrary": "நூலகத்தில் சேர்க்கப்பட்டது",
     "copyStyles": "ஒயில்கள் நகலெடுக்கப்பட்டன.",
     "copyToClipboard": "நகலகத்திற்கு நகலெடுக்கப்பட்டது.",
-    "copyToClipboardAsPng": "{{exportSelection}}-ஐ நகலகத்திற்கு PNG ஆக நகலெடுத்தது\n({{exportColorScheme}})",
+    "copyToClipboardAsPng": "{{exportSelection}}-ஐ நகலகத்திற்கு PNG ஆக நகலெடுத்தது",
     "fileSaved": "கோப்பு சேமிக்கப்பட்டது.",
     "fileSavedToFilename": "{filename}-க்கு சேமிக்கப்பட்டது",
     "canvas": "கித்தான்",

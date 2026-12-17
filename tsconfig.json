@@ -34,6 +34,8 @@
     "packages/mcp-server",
     "vite.config.ts",
     "vite.mcp.config.ts",
+    "vite.offline-viewer.config.ts",
+    "packages/offline-viewer/src",
     "packages/canvas-engine/src/**/*.d.ts"
   ]
 }

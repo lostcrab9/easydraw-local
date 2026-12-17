@@ -396,7 +396,6 @@
     "label": {
       "withBackground": "الخلفية",
       "onlySelected": "المحدد فقط",
-      "darkMode": "الوضع الداكن",
       "embedScene": "تضمين المشهد",
       "scale": "الحجم",
       "padding": "الهوامش"
@@ -438,7 +437,7 @@
     "addedToLibrary": "تمت الاضافة الى المكتبة!",
     "copyStyles": "نسخت الانماط.",
     "copyToClipboard": "نسخ إلى الحافظة.",
-    "copyToClipboardAsPng": "تم نسخ {{exportSelection}} إلى الحافظة بصيغة PNG\n({{exportColorScheme}})",
+    "copyToClipboardAsPng": "تم نسخ {{exportSelection}} إلى الحافظة بصيغة PNG",
     "fileSaved": "تم حفظ الملف.",
     "fileSavedToFilename": "حفظ باسم {filename}",
     "canvas": "لوحة الرسم",

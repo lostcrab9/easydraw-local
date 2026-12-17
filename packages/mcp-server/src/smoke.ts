@@ -39,11 +39,10 @@ const inputs: Record<string, unknown> = {
   get_project_tree: { documentId: "test" }, switch_canvas: doc, manage_project_tree: { documentId: "test", baseRevision: 0, requestId: "tree", operation: { op: "create", type: "canvas", parentId: null } },
   get_capabilities: {}, get_status: {}, get_view_state: doc, set_view_state: { ...doc, selection: [] },
   get_outline: { ...doc, scope }, query_elements: { ...doc, scope, fields: ["x"] }, get_changes: { ...doc, sinceRevision: 0 },
-  apply_operations: { ...doc, taskId: "task", baseRevision: 0, requestId: "draw", label: "Diagram", operations: [{ op: "create", ref: "node", element: { type: "diamond", x: -20, y: 0, width: 100, height: 100 } }, { op: "create", iconDescription: "shopping cart icon", element: { type: "rectangle", x: 100, y: 0, width: 24, height: 24, strokeColor: "#abcdef" } }] },
+  apply_operations: { ...doc, baseRevision: 0, requestId: "draw", label: "Diagram", hasMore: false, operations: [{ op: "create", ref: "node", element: { type: "diamond", x: -20, y: 0, width: 100, height: 100 } }, { op: "create", iconDescription: "shopping cart icon", element: { type: "rectangle", x: 100, y: 0, width: 24, height: 24, strokeColor: "#abcdef" } }] },
   measure_text: { ...doc, text: "Hello" }, get_bounds: { ...doc, scope },
   search_assets: { ...doc, sources: ["builtin"], query: "search", category: "icon" }, get_assets: { ...doc, assetRefs: ["builtin:placeholder:image-logo"], content: true },
   import_assets: { ...doc, requestId: "import", assets: [{ data: "c3Zn", mimeType: "image/svg+xml", fileName: "test.svg" }] },
-  begin_task: { ...doc, taskId: "task", label: "Diagram", scope }, finish_task: { ...doc, taskId: "task", status: "completed" },
   capture: { ...doc, scope }, inspect_geometry: { ...doc, scope, checks: ["references"] }, export: { ...doc, scope, format: "svg" }, history: { ...doc, action: "list" },
 };
 try {
@@ -72,7 +71,7 @@ try {
     if (tool.name === "capture" || tool.name === "get_assets") assert.ok((result as any).content.some((c: any) => c.type === "image"));
   }
   const iconOperation = (requests.find(request => request.method === "apply_operations")?.params as any).operations[1];
-  assert.equal((requests.find(request => request.method === "apply_operations")?.params as any).taskId, "task");
+  assert.equal((requests.find(request => request.method === "apply_operations")?.params as any).hasMore, false);
   assert.equal(iconOperation.iconDescription, "shopping cart icon");
   assert.equal(iconOperation.element.strokeColor, "#abcdef");
   const count = requests.length;
@@ -80,6 +79,11 @@ try {
   assert.ok(missingScope.isError); assert.equal(requests.length, count);
   const oldTool = await client.callTool({ name: "apply_design_plan", arguments: {} });
   assert.ok(oldTool.isError); assert.equal(requests.length, count);
+  const removedTaskTool = await client.callTool({ name: "begin_task", arguments: {} });
+  assert.ok(removedTaskTool.isError); assert.equal(requests.length, count);
+  const { hasMore: _omitted, ...withoutHasMore } = inputs.apply_operations as Record<string, unknown>;
+  const missingHasMore = await client.callTool({ name: "apply_operations", arguments: withoutHasMore });
+  assert.ok(missingHasMore.isError); assert.equal(requests.length, count);
   const invalidPoint = await client.callTool({ name: "apply_operations", arguments: { ...inputs.apply_operations as object,
     operations: [{ op: "rotate", ids: ["node"], angle: 1, origin: [0, 0, 0] }] } });
   assert.ok(invalidPoint.isError); assert.equal(requests.length, count);

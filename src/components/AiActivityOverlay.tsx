@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef, useState, type CSSProperties, type RefObject }
 import { getPageRadius } from "@easydraw/canvas-engine/editor/renderer/page";
 import type { PageElement } from "../core/protocol";
 import { translate, type AppLocale } from "../core/i18n";
+import type { AiActivityMode } from "../features/ai/page-activity";
 
 export interface CanvasViewportTransform {
   zoom: number;
@@ -11,33 +12,34 @@ export interface CanvasViewportTransform {
   offsetTop: number;
 }
 
-export interface AiConstructionPage {
+export interface AiActivityPage {
   page: PageElement;
   phase: "active" | "leaving";
+  mode: AiActivityMode;
 }
 
-interface AiConstructionOverlayProps {
+interface AiActivityOverlayProps {
   hostRef: RefObject<HTMLDivElement | null>;
-  pages: AiConstructionPage[];
+  pages: AiActivityPage[];
   viewport: CanvasViewportTransform;
   locale: AppLocale;
 }
 
 const EXIT_DURATION_MS = 220;
 
-export function AiConstructionOverlay({
+export function AiActivityOverlay({
   hostRef,
   pages,
   viewport,
   locale,
-}: AiConstructionOverlayProps) {
+}: AiActivityOverlayProps) {
   const [hostOrigin, setHostOrigin] = useState({ left: 0, top: 0 });
   const [visiblePages, setVisiblePages] = useState(pages);
   const exitTimers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
   const previousPages = useRef(pages);
 
-  // Task completion removes pages from the input immediately. Keep their last
-  // geometry briefly so the presentation can fade without changing the document.
+  // Activity end removes pages from the input immediately. Keep their last
+  // geometry briefly so the outer aura can fade smoothly.
   useLayoutEffect(() => {
     const presentIds = new Set(pages.map(({ page }) => page.id));
     for (const { page } of pages) {
@@ -82,26 +84,37 @@ export function AiConstructionOverlay({
 
   if (visiblePages.length === 0 || viewport.zoom <= 0) return null;
 
-  const activePageNames = pages
-    .filter(({ phase }) => phase === "active")
+  const activeEditingNames = pages
+    .filter(({ phase, mode }) => phase === "active" && mode === "editing")
+    .map(({ page }) => page.name);
+  const activeReadingNames = pages
+    .filter(({ phase, mode }) => phase === "active" && mode === "reading")
     .map(({ page }) => page.name);
 
   return (
-    <div className="ai-construction-layer">
-      {activePageNames.length > 0 && (
+    <div className="ai-activity-layer">
+      {activeEditingNames.length > 0 && (
         <span className="visually-hidden" role="status" aria-live="polite">
           {translate(locale, "AI 正在编辑页面：{pages}", {
-            pages: activePageNames.join(", "),
+            pages: activeEditingNames.join(", "),
           })}
         </span>
       )}
-      {visiblePages.map(({ page, phase }) => {
+      {activeEditingNames.length === 0 && activeReadingNames.length > 0 && (
+        <span className="visually-hidden" role="status" aria-live="polite">
+          {translate(locale, "AI 正在阅读页面：{pages}", {
+            pages: activeReadingNames.join(", "),
+          })}
+        </span>
+      )}
+      {visiblePages.map(({ page, phase, mode }) => {
+        const radius = getPageRadius(page, viewport.zoom) * viewport.zoom;
         const style = {
           "--ai-dot-spacing": `${16 * viewport.zoom}px`,
           "--ai-dot-radius": `${viewport.zoom}px`,
           width: page.width * viewport.zoom,
           height: page.height * viewport.zoom,
-          borderRadius: getPageRadius(page, viewport.zoom) * viewport.zoom,
+          borderRadius: radius,
           transform: `translate3d(${(
             (page.x + viewport.scrollX) * viewport.zoom +
             viewport.offsetLeft -
@@ -116,12 +129,14 @@ export function AiConstructionOverlay({
         return (
           <div
             aria-hidden="true"
-            className={`ai-construction-overlay ai-construction-overlay--${phase}`}
+            className={`ai-activity-overlay ai-activity-overlay--${phase} ai-activity-overlay--${mode}`}
             data-page-id={page.id}
+            data-ai-mode={mode}
             key={page.id}
             style={style}
           >
-            <span className="ai-construction-overlay__sweep" />
+            <span className="ai-activity-beam" />
+            <span className="ai-activity-sweep" />
           </div>
         );
       })}

@@ -396,7 +396,6 @@
     "label": {
       "withBackground": "ਪਿਛੋਕੜ",
       "onlySelected": "ਸਿਰਫ ਚੁਣੇ ਹੋਏ",
-      "darkMode": "ਡਾਰਕ ਮੋਡ",
       "embedScene": "ਦ੍ਰਿਸ਼ ਮੜ੍ਹੋ",
       "scale": "ਸਕੇਲ",
       "padding": "ਪੈਡਿੰਗ"
@@ -438,7 +437,7 @@
     "addedToLibrary": "ਲਾਇਬ੍ਰੇਰੀ ਵਿੱਚ ਜੋੜਿਆ",
     "copyStyles": "ਕਾਪੀ ਕੀਤੇ ਸਟਾਇਲ।",
     "copyToClipboard": "ਕਲਿੱਪਬੋਰਡ 'ਤੇ ਕਾਪੀ ਕੀਤਾ।",
-    "copyToClipboardAsPng": "{{exportSelection}} ਨੂੰ ਕਲਿੱਪਬੋਰਡ 'ਤੇ PNG ਵਜੋਂ ਕਾਪੀ ਕੀਤਾ ({{exportColorScheme}})",
+    "copyToClipboardAsPng": "{{exportSelection}} ਨੂੰ ਕਲਿੱਪਬੋਰਡ 'ਤੇ PNG ਵਜੋਂ ਕਾਪੀ ਕੀਤਾ",
     "fileSaved": "ਫਾਈਲ ਸਾਂਭੀ ਗਈ।",
     "fileSavedToFilename": "{filename} ਵਿੱਚ ਸਾਂਭੀ",
     "canvas": "ਕੈਨਵਸ",

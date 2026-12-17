@@ -19,7 +19,7 @@ type Note = Extract<EasyDrawElement, { type: "note" }>;
 const empty = (): ProjectDocument => ({ ...createInitialDocument(), focusedPageElementId: null, scene: { elements: [] } });
 const apply = (operations: unknown[], document = empty()) =>
   executeCanvasOperations(document, ApplyOperationsSchema.parse({
-    documentId: document.projectId, canvasId: document.activeCanvasId!, baseRevision: 0, requestId: "t", label: "T", operations,
+    documentId: document.projectId, canvasId: document.activeCanvasId!, baseRevision: 0, requestId: "t", label: "T", hasMore: false, operations,
   }), new Map());
 async function write(operations: unknown[], document = empty()) {
   const { draft } = apply(operations, document);

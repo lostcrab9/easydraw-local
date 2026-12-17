@@ -1,6 +1,6 @@
 {
   "name": "easydraw-local",
-  "version": "0.3.8",
+  "version": "0.3.12",
   "description": "A local-first desktop canvas for editable sketches, prototypes, and AI-assisted drawing.",
   "author": "EasyDraw contributors",
   "license": "MIT",
@@ -14,15 +14,16 @@
     "packages/canvas-engine",
     "packages/document-model",
     "packages/editor-contracts",
-    "packages/mcp-server"
+    "packages/mcp-server",
+    "packages/offline-viewer"
   ],
   "main": "electron/main.cjs",
   "scripts": {
     "dev": "concurrently --kill-others --success first \"npm run dev:desktop\" \"npm run dev:web\"",
     "dev:web": "vite --host 127.0.0.1 --force",
-    "dev:desktop": "wait-on --config scripts/desktop-ready.cjs http://127.0.0.1:1420 && electron .",
+    "dev:desktop": "npm run build:offline-viewer && wait-on --config scripts/desktop-ready.cjs http://127.0.0.1:1420 && electron .",
     "build": "npm run build:desktop",
-    "build:desktop": "npm run icons:manifest && tsc --noEmit -p tsconfig.desktop.json && npm run typecheck -w @easydraw/mcp-server && vite build && vite build --config vite.mcp.config.ts",
+    "build:desktop": "npm run icons:manifest && npm run build:offline-viewer && tsc --noEmit -p tsconfig.desktop.json && npm run typecheck -w @easydraw/mcp-server && npm run typecheck -w @easydraw/offline-viewer && vite build && vite build --config vite.mcp.config.ts",
     "desktop:dir": "npm run build:desktop && node scripts/ensure-electron.cjs && electron-builder --dir --config.electronDist=node_modules/electron/dist",
     "desktop:pack": "npm run build:desktop && node scripts/ensure-electron.cjs && electron-builder --config.electronDist=node_modules/electron/dist",
     "preview": "vite preview --host 127.0.0.1",
@@ -47,12 +48,15 @@
     "engine:reveal:smoke": "electron scripts/element-reveal-smoke.cjs",
     "model:typecheck": "tsc -p packages/document-model/tsconfig.json --noEmit",
     "icons:manifest": "node scripts/generate-remix-icon-manifest.mjs",
-    "icons:index": "npm run icons:manifest && node scripts/generate-icon-vector-index.mjs"
+    "icons:index": "npm run icons:manifest && node scripts/generate-icon-vector-index.mjs",
+    "build:offline-viewer": "node scripts/build-offline-viewer.mjs",
+    "offline-html:smoke": "npm run build:desktop && node scripts/offline-html-smoke.cjs"
   },
   "dependencies": {
     "@easydraw/canvas-engine": "0.4.0",
     "@easydraw/document-model": "0.4.0",
     "@easydraw/editor-contracts": "0.4.0",
+    "@easydraw/offline-viewer": "0.1.0",
     "@huggingface/tokenizers": "0.2.0",
     "@modelcontextprotocol/sdk": "^1.32.1",
     "@xmldom/xmldom": "^0.8.15",
@@ -98,6 +102,7 @@
     "files": [
       "dist/**/*",
       "dist-mcp/**/*.cjs",
+      "dist-offline-viewer/template.html",
       "electron/**/*.cjs",
       "build/icon.png",
       "package.json",

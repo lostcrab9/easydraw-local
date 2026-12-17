@@ -396,7 +396,6 @@
     "label": {
       "withBackground": "",
       "onlySelected": "",
-      "darkMode": "",
       "embedScene": "",
       "scale": "",
       "padding": ""
@@ -438,7 +437,7 @@
     "addedToLibrary": "Lagt til i bibliotek",
     "copyStyles": "Kopierte stilane.",
     "copyToClipboard": "Kopiert til utklippstavla.",
-    "copyToClipboardAsPng": "Kopierte {{exportSelection}} til utklippstavla som PNG\n({{exportColorScheme}})",
+    "copyToClipboardAsPng": "Kopierte {{exportSelection}} til utklippstavla som PNG",
     "fileSaved": "Fila er lagra.",
     "fileSavedToFilename": "Lagra som {filename}",
     "canvas": "lerret",

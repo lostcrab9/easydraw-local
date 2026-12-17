@@ -240,6 +240,7 @@ export type ObservedElementsAppState = {
 
 /** "success" confirms a finished action, "info" explains or warns, "danger" reports a failure. */
 export type ToastTone = "success" | "info" | "danger";
+export type ToastAction = { label: string; onClick: () => void };
 
 export interface AppState {
   contextMenu: {
@@ -303,7 +304,6 @@ export interface AppState {
   penDetected: boolean;
   exportBackground: boolean;
   exportEmbedScene: boolean;
-  exportWithDarkMode: boolean;
   exportScale: number;
   currentItemStrokeColor: string;
   currentItemBackgroundColor: string;
@@ -359,7 +359,14 @@ export interface AppState {
   previousSelectedElementIds: { [id: string]: true };
   selectedElementsAreBeingDragged: boolean;
   shouldCacheIgnoreZoom: boolean;
-  toast: { message: string; closable?: boolean; duration?: number; tone?: ToastTone } | null;
+  toast: {
+    message: string;
+    closable?: boolean;
+    duration?: number;
+    tone?: ToastTone;
+    /** One optional button; the toast closes after it runs. */
+    action?: ToastAction;
+  } | null;
   zenModeEnabled: boolean;
   theme: Theme;
   /** grid cell px size */

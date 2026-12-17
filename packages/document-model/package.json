@@ -8,6 +8,7 @@
     ".": "./src/index.ts",
     "./elements": "./src/elements.ts",
     "./geometry": "./src/geometry.ts",
+    "./note": "./src/note.ts",
     "./style": "./src/style.ts",
     "./utility-types": "./src/utility-types.ts",
     "./vector": "./src/vector.ts"

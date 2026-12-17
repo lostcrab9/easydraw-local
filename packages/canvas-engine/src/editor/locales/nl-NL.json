@@ -396,7 +396,6 @@
     "label": {
       "withBackground": "",
       "onlySelected": "",
-      "darkMode": "",
       "embedScene": "",
       "scale": "",
       "padding": ""
@@ -438,7 +437,7 @@
     "addedToLibrary": "Toegevoegd aan bibliotheek",
     "copyStyles": "Stijlen gekopieerd.",
     "copyToClipboard": "Gekopieerd naar het klembord.",
-    "copyToClipboardAsPng": "{{exportSelection}} naar klembord gekopieerd als PNG\n({{exportColorScheme}})",
+    "copyToClipboardAsPng": "{{exportSelection}} naar klembord gekopieerd als PNG",
     "fileSaved": "Bestand opgeslagen.",
     "fileSavedToFilename": "Opgeslagen als {filename}",
     "canvas": "canvas",

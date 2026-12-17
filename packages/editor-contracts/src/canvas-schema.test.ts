@@ -27,6 +27,7 @@ it("keeps scope and project operation validation strict", () => {
 
 it("keeps the coordinate-space default and explicit container requirements", () => {
   const input = { documentId: "test", canvasId: "canvas", baseRevision: 0, requestId: "test", label: "test",
+    hasMore: false,
     operations: [{ op: "create", element: { type: "rectangle", x: 0, y: 0, width: 10, height: 10 } }],
   };
   expect(ApplyOperationsSchema.parse(input).coordinateSpace).toEqual({ kind: "canvas" });

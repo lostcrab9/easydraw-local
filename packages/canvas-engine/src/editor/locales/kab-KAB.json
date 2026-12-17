@@ -396,7 +396,6 @@
     "label": {
       "withBackground": "",
       "onlySelected": "",
-      "darkMode": "",
       "embedScene": "",
       "scale": "",
       "padding": ""
@@ -438,7 +437,7 @@
     "addedToLibrary": "Yettwarna ɣer temkarḍit",
     "copyStyles": "Iɣunab yettwaneɣlen.",
     "copyToClipboard": "Yettwaɣel ɣer tecfawit.",
-    "copyToClipboardAsPng": "{{exportSelection}} yettwanɣel ɣer tecfawit am PNG\n({{exportColorScheme}})",
+    "copyToClipboardAsPng": "{{exportSelection}} yettwanɣel ɣer tecfawit am PNG",
     "fileSaved": "Afaylu yettwasekles.",
     "fileSavedToFilename": "Yettwasekles di {filename}",
     "canvas": "taɣzut n usuneɣ",

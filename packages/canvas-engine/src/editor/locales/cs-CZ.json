@@ -396,7 +396,6 @@
     "label": {
       "withBackground": "Pozadí",
       "onlySelected": "Pouze vybrané",
-      "darkMode": "Tmavý režim",
       "embedScene": "Vložit scénu",
       "scale": "Měřítko",
       "padding": "Odsazení"
@@ -438,7 +437,7 @@
     "addedToLibrary": "Přidáno do knihovny",
     "copyStyles": "Styly byly zkopírovány.",
     "copyToClipboard": "Zkopírováno do schránky.",
-    "copyToClipboardAsPng": "{{exportSelection}} zkopírován do schránky jako PNG\n({{exportColorScheme}})",
+    "copyToClipboardAsPng": "{{exportSelection}} zkopírován do schránky jako PNG",
     "fileSaved": "Soubor byl uložen.",
     "fileSavedToFilename": "Uloženo do {filename}",
     "canvas": "plátno",

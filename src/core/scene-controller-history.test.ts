@@ -1,4 +1,4 @@
-import { createNativeElement, serializeProjectDocument } from "@easydraw/document-model";
+import { createNativeElement, serializeProjectDocument, type LocalPoint } from "@easydraw/document-model";
 import { describe, expect, it } from "vitest";
 import { createDemoBatch, createInitialDocument, type ProjectDocument } from "./protocol";
 import { SceneController } from "./scene-controller";
@@ -72,7 +72,7 @@ describe("bounded project change history", () => {
     const before = content(controller.getSnapshot().document);
     expect(controller.commitProjectChange("edit bound elements and asset", draft => {
       draft.scene.elements = draft.scene.elements.map(element => element.id === "shape" ? { ...element, x: 30, boundElements: [] }
-        : element.type === "arrow" ? { ...element, startBinding: null, points: [[0, 0], [60, 40]] }
+        : element.type === "arrow" ? { ...element, startBinding: null, points: [[0, 0] as LocalPoint, [60, 40] as LocalPoint] }
           : { ...element, containerId: null, text: "after" });
       draft.assets.push({ id: "asset", kind: "svg", fileName: "test.svg", relativePath: `assets/${"a".repeat(64)}.svg`,
         mimeType: "image/svg+xml", width: 24, height: 24, size: 10, sha256: "a".repeat(64), createdAt: new Date().toISOString() });

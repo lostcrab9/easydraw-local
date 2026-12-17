@@ -396,7 +396,6 @@
     "label": {
       "withBackground": "背景",
       "onlySelected": "",
-      "darkMode": "ダークモード",
       "embedScene": "",
       "scale": "スケール",
       "padding": "余白"
@@ -438,7 +437,7 @@
     "addedToLibrary": "ライブラリに追加しました",
     "copyStyles": "スタイルをコピーしました。",
     "copyToClipboard": "クリップボードにコピー",
-    "copyToClipboardAsPng": "{{exportSelection}} を PNG 形式でクリップボードにコピーしました\n({{exportColorScheme}})",
+    "copyToClipboardAsPng": "{{exportSelection}} を PNG 形式でクリップボードにコピーしました",
     "fileSaved": "ファイルを保存しました",
     "fileSavedToFilename": "{filename} に保存しました",
     "canvas": "キャンバス",

@@ -9,6 +9,7 @@ export function startAiSession(session: EditorSession, inputPorts: AiSessionPort
   // Requests originate only from the enabled, authenticated main-process bridge.
   // Runtime status then keeps renderer authorization in sync with revocation.
   let enabled = true;
+  let hadClients = false;
   const scope = session.captureProject(() => !disposed);
   const makeHandler = () => {
     const requestGeneration = generation;
@@ -59,7 +60,11 @@ export function startAiSession(session: EditorSession, inputPorts: AiSessionPort
       current.handle.dispose();
       inputPorts.elementReveal?.finish();
       if (enabled) current = makeHandler();
+    } else if (enabled && hadClients && status.clientCount === 0) {
+      current.handle.clearActivity();
+      inputPorts.elementReveal?.finish();
     }
+    hadClients = status.clientCount > 0;
     inputPorts.setConnection(connectionStateFromRuntime(status));
   };
   let observedStatus = false;

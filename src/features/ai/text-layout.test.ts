@@ -11,7 +11,7 @@ import { textLayoutTargets } from "./text-layout";
 beforeAll(() => setCustomTextMetricsProvider({ getLineWidth: text => text.length * 10 }));
 const empty = (): ProjectDocument => ({ ...createInitialDocument(), focusedPageElementId: null, scene: { elements: [] } });
 async function write(operations: unknown[], document = empty()) {
-  const { draft } = executeCanvasOperations(document, ApplyOperationsSchema.parse({ documentId: document.projectId, canvasId: document.activeCanvasId!, baseRevision: 0, requestId: "t", label: "T", operations }), new Map());
+  const { draft } = executeCanvasOperations(document, ApplyOperationsSchema.parse({ documentId: document.projectId, canvasId: document.activeCanvasId!, baseRevision: 0, requestId: "t", label: "T", hasMore: false, operations }), new Map());
   await layoutCanvasText(document, draft);
   return draft;
 }
@@ -55,7 +55,7 @@ describe("API text layout", () => {
   it("only lays out text that the write could have changed", async () => {
     const draft = await write([{ op: "create", element: { id: "box", type: "rectangle", x: 0, y: 0, width: 200, height: 200 } },
       { op: "create", element: { ...base, id: "free", text: "free" } }, { op: "create", element: { ...base, id: "label", containerId: "box", text: "label" } }]);
-    const moved = executeCanvasOperations(draft, ApplyOperationsSchema.parse({ documentId: draft.projectId, canvasId: draft.activeCanvasId!, baseRevision: 0, requestId: "m", label: "M",
+    const moved = executeCanvasOperations(draft, ApplyOperationsSchema.parse({ documentId: draft.projectId, canvasId: draft.activeCanvasId!, baseRevision: 0, requestId: "m", label: "M", hasMore: false,
       operations: [{ op: "update", id: "box", patch: { width: 300 } }, { op: "update", id: "free", patch: { strokeColor: "#ff0000" } }] }), new Map()).draft;
     expect(textLayoutTargets(draft.scene.elements, moved.scene.elements).map(e => e.id)).toEqual(["label"]);
   });

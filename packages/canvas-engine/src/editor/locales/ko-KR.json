@@ -396,7 +396,6 @@
     "label": {
       "withBackground": "배경",
       "onlySelected": "선택한 항목만",
-      "darkMode": "다크 모드",
       "embedScene": "화면을 담기",
       "scale": "크기",
       "padding": "여백"
@@ -438,7 +437,7 @@
     "addedToLibrary": "라이브러리에 추가되었습니다",
     "copyStyles": "스타일 복사.",
     "copyToClipboard": "클립보드로 복사.",
-    "copyToClipboardAsPng": "{{exportSelection}}를 클립보드에 PNG로 복사했습니다\n({{exportColorScheme}})",
+    "copyToClipboardAsPng": "{{exportSelection}}를 클립보드에 PNG로 복사했습니다",
     "fileSaved": "파일이 저장되었습니다.",
     "fileSavedToFilename": "{filename} 로 저장되었습니다",
     "canvas": "캔버스",

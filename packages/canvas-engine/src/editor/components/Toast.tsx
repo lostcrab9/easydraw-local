@@ -1,6 +1,6 @@
 import type { CSSProperties } from "react";
-import { useCallback, useEffect, useRef } from "react";
-import type { ToastTone } from "../types";
+import { useEffect, useRef } from "react";
+import type { ToastAction, ToastTone } from "../types";
 import { CloseIcon } from "./icons";
 import "./Toast.scss";
 
@@ -15,47 +15,52 @@ export const Toast = ({
   duration = DEFAULT_TOAST_TIMEOUT,
   style,
   tone = "info",
+  action,
 }: {
   tone?: ToastTone;
+  action?: ToastAction;
   message: string;
   onClose: () => void;
   closable?: boolean;
   duration?: number;
   style?: CSSProperties;
 }) => {
-  const timerRef = useRef<number>(0);
-  const shouldAutoClose = duration !== Infinity;
-  const scheduleTimeout = useCallback(() => {
-    if (!shouldAutoClose) {
-      return;
-    }
-    timerRef.current = window.setTimeout(() => onClose(), duration);
-  }, [onClose, duration, shouldAutoClose]);
-
+  // The parent passes a fresh onClose on every render; keep the timer independent
+  // of re-renders so it runs exactly `duration` from when the toast appeared.
+  // It does not pause on hover: a toast that appears under a resting cursor
+  // (for example right after clicking its button) would otherwise never close.
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
   useEffect(() => {
-    if (!shouldAutoClose) {
+    if (duration === Infinity) {
       return;
     }
-    scheduleTimeout();
-    return () => clearTimeout(timerRef.current);
-  }, [scheduleTimeout, message, duration, shouldAutoClose]);
+    const timer = window.setTimeout(() => onCloseRef.current(), duration);
+    return () => clearTimeout(timer);
+  }, [message, duration]);
 
-  const onMouseEnter = shouldAutoClose
-    ? () => clearTimeout(timerRef?.current)
-    : undefined;
-  const onMouseLeave = shouldAutoClose ? scheduleTimeout : undefined;
   return (
     <div
       className={`Toast Toast--${tone}`}
       role="status"
-      onMouseEnter={onMouseEnter}
-      onMouseLeave={onMouseLeave}
       style={style}
     >
       <span className="Toast__icon" aria-hidden="true">
         {tone === "success" ? "✓" : tone === "danger" ? "!" : "i"}
       </span>
       <p className="Toast__message">{message}</p>
+      {action && (
+        <button
+          type="button"
+          className="Toast__action"
+          onClick={() => {
+            onClose();
+            action.onClick();
+          }}
+        >
+          {action.label}
+        </button>
+      )}
       {closable && (
         <button
           type="button"

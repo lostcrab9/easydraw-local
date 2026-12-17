@@ -4,7 +4,7 @@ import { ApplyOperationsSchema, createInitialDocument, type ProjectDocument } fr
 import { executeCanvasOperations } from "./canvas-commands";
 import { scopeElements, canvasOutline } from "./canvas-query";
 const freeDocument = (): ProjectDocument => ({ ...createInitialDocument(), focusedPageElementId: null, scene: { elements: [] } });
-const apply = (operations: unknown[], document = freeDocument(), extras = {}) => executeCanvasOperations(document, ApplyOperationsSchema.parse({ documentId: document.projectId, canvasId: document.activeCanvasId!, baseRevision: 0, requestId: "test", label: "Test", operations, ...extras }), new Map());
+const apply = (operations: unknown[], document = freeDocument(), extras = {}) => executeCanvasOperations(document, ApplyOperationsSchema.parse({ documentId: document.projectId, canvasId: document.activeCanvasId!, baseRevision: 0, requestId: "test", label: "Test", hasMore: false, operations, ...extras }), new Map());
 const shape = (id: string, extras = {}) => ({ op: "create", element: { id, type: "rectangle", x: 10, y: 10, width: 100, height: 40, ...extras } });
 describe("general canvas commands", () => {
   it("edits an empty frame-free canvas and queries free elements", () => {

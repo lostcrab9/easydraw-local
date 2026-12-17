@@ -22,7 +22,7 @@ import type {
   EasyDrawElbowArrowElement,
   EasyDrawNoteElement,
 } from "./types";
-import { NOTE_DEFAULTS } from "@easydraw/document-model";
+import { NOTE_DEFAULTS } from "@easydraw/document-model/note";
 import {
   arrayToMap,
   getFontString,

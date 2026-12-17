@@ -41,11 +41,10 @@ app.whenReady().then(async () => {
     });
     const call = (method, params) => new Promise((resolve, reject) => {
       const id = String(++sequence); waiting.set(id, { resolve, reject });
-      socket.send(JSON.stringify({ type: "request", id, method, params: method === "apply_operations" ? { taskId: "reveal-edit", ...params } : params }));
+      socket.send(JSON.stringify({ type: "request", id, method, params: method === "apply_operations" ? { hasMore: false, ...params } : params }));
     });
     let status = await call("get_status", {});
     const doc = { documentId: status.documentId, canvasId: status.canvasId };
-    await call("begin_task", { ...doc, taskId: "reveal-edit", label: "Reveal test", scope: { kind: "document" } });
     const initial = await call("query_elements", { ...doc, scope: { kind: "document" }, limit: 200 });
     if (initial.elements.length) {
       await call("apply_operations", { ...doc, baseRevision: status.revision, requestId: "clear", label: "Clear test fixture",
@@ -94,30 +93,55 @@ app.whenReady().then(async () => {
     await delay(60);
     assert.equal(await run("sampleReveal()"), "111000", "interaction should show all remaining elements");
     assert.equal((await call("get_status", {})).revision, next.revision);
-    await call("finish_task", { ...doc, taskId: "reveal-edit", status: "completed" });
-    await call("begin_task", { ...doc, taskId: "page-edit", label: "Edit page", scope: { kind: "bounds", bounds: { x: 40, y: 260, width: 300, height: 180 } } });
-    const pageInput = { ...doc, baseRevision: next.revision, requestId: "page", label: "Page fixture", operations: [
+    const pageInput = { ...doc, baseRevision: next.revision, requestId: "page", label: "Page fixture", hasMore: true, operations: [
       { op: "create", element: { id: "page", type: "frame", name: "活动管理后台页面名称长度测试活动管理后台页面名称长度测试", x: 40, y: 260, width: 300, height: 180, backgroundColor: "#ffffff", roundness: { type: 3, value: 24 } } },
     ] };
-    await assert.rejects(call("apply_operations", { ...pageInput, taskId: undefined }), /TASK_REQUIRED/);
-    const page = await call("apply_operations", { ...pageInput, taskId: "page-edit" });
-    await delay(80);
-    assert.equal(await run("document.querySelectorAll('.ai-construction-overlay--active').length"), 1);
-    assert.equal(await run("getComputedStyle(document.querySelector('.ai-construction-overlay')).borderTopLeftRadius"), '24px');
-    assert.equal(await run("getComputedStyle(document.querySelector('.ai-construction-overlay__sweep')).animationName"), 'ai-construction-sweep');
+    const topRightBefore = await run(`(() => {
+      const ai = document.querySelector('.canvas-top-right .mcp-status-control').getBoundingClientRect();
+      const share = document.querySelector('.canvas-top-right .share-status-control').getBoundingClientRect();
+      return { aiLeft: ai.left, aiRight: ai.right, shareLeft: share.left };
+    })()`);
+    assert(topRightBefore.aiRight <= topRightBefore.shareLeft, "AI pill must appear to the left of Share so in-place expansion grows leftward");
+    const page = await call("apply_operations", pageInput);
+    await delay(300);
+    assert.equal(await run("document.querySelectorAll('.ai-activity-overlay--active.ai-activity-overlay--editing').length"), 1);
+    assert.equal(await run("document.querySelectorAll('.mcp-status-control--busy.mcp-status-control--expanded').length"), 1);
+    assert.equal(await run("document.querySelector('.mcp-status-control__label').textContent"), "编辑中");
+    const topRightEditing = await run(`(() => {
+      const ai = document.querySelector('.canvas-top-right .mcp-status-control').getBoundingClientRect();
+      const share = document.querySelector('.canvas-top-right .share-status-control').getBoundingClientRect();
+      return { aiWidth: ai.width, shareLeft: share.left };
+    })()`);
+    assert(topRightEditing.aiWidth > topRightBefore.aiRight - topRightBefore.aiLeft + 10, "AI pill expands in place when editing");
+    assert(Math.abs(topRightEditing.shareLeft - topRightBefore.shareLeft) < 1, "Share button stays stationary while AI expands leftward");
+    assert.equal(await run("getComputedStyle(document.querySelector('.ai-activity-overlay')).borderTopLeftRadius"), "24px");
+    assert.equal(await run("getComputedStyle(document.querySelector('.ai-activity-sweep')).animationName"), "ai-activity-sweep");
+    assert.equal(await run("getComputedStyle(document.querySelector('.ai-activity-beam')).animationName"), "ai-activity-sweep");
     await call("capture", { ...doc, scope: { kind: "container", id: "page" }, scale: 1 });
-    assert.equal((await call("get_status", {})).tasks[0].status, "active", "verification must keep task active");
-    const cards = await call("apply_operations", { ...doc, taskId: "page-edit", baseRevision: page.revision, requestId: "page-cards", label: "Page content", operations: [
+    await delay(40);
+    assert.equal(await run("document.querySelectorAll('.ai-activity-overlay--active').length"), 1);
+    assert.equal(await run("document.querySelectorAll('.mcp-status-control--busy').length"), 1);
+    const cards = await call("apply_operations", { ...doc, baseRevision: page.revision, requestId: "page-cards", label: "Page content", hasMore: false, operations: [
       { op: "create", element: { id: "page-card-1", type: "rectangle", frameId: "page", x: 60, y: 280, width: 100, height: 40 } },
       { op: "create", element: { id: "page-card-2", type: "rectangle", frameId: "page", x: 60, y: 340, width: 100, height: 40 } },
     ] });
-    const finished = await call("finish_task", { ...doc, taskId: "page-edit", status: "completed" });
-    assert(finished.presentationPending, "completion should wait for page elements");
     await delay(100);
-    assert.equal(await run("document.querySelectorAll('.ai-construction-overlay--active').length"), 1);
+    assert.equal(await run("document.querySelectorAll('.ai-activity-overlay--active').length"), 1);
+    assert.equal(await run("document.querySelectorAll('.mcp-status-control--busy').length"), 1);
     await delay(1050);
-    assert.equal(await run("document.querySelectorAll('.ai-construction-overlay').length"), 0);
-    assert.equal((await call("get_status", {})).revision, cards.revision, "task/display lifecycle must not edit the document");
+    assert.equal(await run("document.querySelectorAll('.ai-activity-overlay').length"), 0);
+    assert.equal(await run("document.querySelectorAll('.mcp-status-control--busy').length"), 0);
+    await call("query_elements", { ...doc, scope: { kind: "container", id: "page" }, limit: 10 });
+    await delay(300);
+    assert.equal(await run("document.querySelectorAll('.ai-activity-overlay--reading').length"), 1);
+    assert.equal(await run("getComputedStyle(document.querySelector('.ai-activity-sweep')).animationName"), "ai-activity-sweep");
+    assert.equal(await run("getComputedStyle(document.querySelector('.ai-activity-beam')).animationName"), "ai-activity-sweep");
+    assert.equal(await run("document.querySelectorAll('.mcp-status-control--reading.mcp-status-control--expanded').length"), 1);
+    assert.equal(await run("document.querySelector('.mcp-status-control__label').textContent"), "阅读中");
+    assert.equal(await run("document.querySelectorAll('.mcp-status-control--busy').length"), 0);
+    const topRightReading = await run(`document.querySelector('.canvas-top-right .share-status-control').getBoundingClientRect().left`);
+    assert(Math.abs(topRightReading - topRightBefore.shareLeft) < 1, "Share button stays stationary while AI expands for reading");
+    assert.equal((await call("get_status", {})).revision, cards.revision, "activity/display lifecycle must not edit the document");
     await call("set_view_state", { ...doc, scrollX: 100, scrollY: 80, zoom: 1, selection: [] });
     await delay(100);
     const titleSelector = '[id$="-frame-name-page"]';
@@ -215,7 +239,7 @@ app.whenReady().then(async () => {
     }
     console.log("ZOOM_CENTER_SMOKE_OK: restore 100%, zoom in and zoom out keep the viewport center fixed");
     console.log("PAGE_NAME_SMOKE_OK: double-click, stable editor bounds, long-name caret, IME commit, middle editing, persisted rename, undo and redo");
-    console.log("EDIT_TASK_SMOKE_OK: required task, new page scope, scan, page radius, verification, queue completion, fade, unchanged revision");
+    console.log("AI_ACTIVITY_SMOKE_OK: hasMore true/false aura, top-right AI busy pulse, page radius, reveal finish, unchanged revision");
     console.log("ELEMENT_REVEAL_SMOKE_OK: per-element timing, grouped elements, FIFO batches, immediate commit, unchanged revision, user interaction");
   } catch (error) {
     console.error(error); process.exitCode = 1;

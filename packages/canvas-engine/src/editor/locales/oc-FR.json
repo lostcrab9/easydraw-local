@@ -396,7 +396,6 @@
     "label": {
       "withBackground": "Rèireplan",
       "onlySelected": "Seleccion sonque",
-      "darkMode": "Mòde escur",
       "embedScene": "Embarcar la scèna",
       "scale": "Escala",
       "padding": "Espaçament"
@@ -438,7 +437,7 @@
     "addedToLibrary": "Apondut a la bibliotèca",
     "copyStyles": "Estiles copiats.",
     "copyToClipboard": "Copiats al quichapapièrs.",
-    "copyToClipboardAsPng": "{{exportSelection}} copiat coma PNG ({{exportColorScheme}})",
+    "copyToClipboardAsPng": "{{exportSelection}} copiat coma PNG",
     "fileSaved": "Fichièr enregistrat.",
     "fileSavedToFilename": "Enregistrat jos {filename}",
     "canvas": "canabàs",

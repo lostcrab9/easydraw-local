@@ -50,9 +50,8 @@ const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
     assert((await first.listTools()).tools.some(tool => tool.name === "get_status"));
     const initial = read(await first.callTool({ name: "get_status", arguments: {} }));
     const doc = { documentId: initial.documentId, canvasId: initial.canvasId };
-    read(await first.callTool({ name: "begin_task", arguments: { ...doc, taskId: "before-revocation", label: "Generic MCP smoke", scope: { kind: "document" } } }));
     const write = read(await first.callTool({ name: "apply_operations", arguments: {
-      ...doc, taskId: "before-revocation", requestId: "generic-first-write", label: "Generic MCP smoke", baseRevision: initial.revision,
+      ...doc, requestId: "generic-first-write", label: "Generic MCP smoke", hasMore: false, baseRevision: initial.revision,
       operations: [{ op: "create", element: { id: "generic-mcp-shape", type: "rectangle", x: 40, y: 40, width: 180, height: 90 } }],
     } }));
     const query = read(await second.callTool({ name: "query_elements", arguments: { ...doc, scope: { kind: "document" }, ids: ["generic-mcp-shape"] } }));
@@ -67,12 +66,11 @@ const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
     const reconnected = read(await first.callTool({ name: "get_status", arguments: {} }));
     read(await second.callTool({ name: "get_status", arguments: {} }));
     assert.equal(reconnected.revision, write.revision);
-    const staleTask = await first.callTool({ name: "apply_operations", arguments: {
-      ...doc, taskId: "before-revocation", requestId: "stale-task-write", label: "Reject stale task", baseRevision: reconnected.revision,
-      operations: [{ op: "create", element: { id: "must-not-exist", type: "rectangle", x: 0, y: 0, width: 20, height: 20 } }],
-    } });
-    assert(staleTask.isError);
-    assert(JSON.stringify(staleTask).includes("TASK_NOT_ACTIVE"));
+    const afterReconnect = read(await first.callTool({ name: "apply_operations", arguments: {
+      ...doc, requestId: "post-reconnect-write", label: "Write after reconnect", hasMore: false, baseRevision: reconnected.revision,
+      operations: [{ op: "create", element: { id: "post-reconnect-shape", type: "rectangle", x: 0, y: 0, width: 20, height: 20 } }],
+    } }));
+    assert.equal(afterReconnect.revision, reconnected.revision + 1);
     await fs.writeFile(marker("mcp-reconnected-ready"), "ready");
     await wait("mcp-reconnected-checked");
     await second.close(); second = null;

@@ -12,16 +12,16 @@ describe("local-only distribution", () => {
     const pkg = JSON.parse(source("package.json"));
     expect(pkg.license).toBe("MIT");
     expect(pkg.workspaces).toEqual([
-      "packages/canvas-engine", "packages/document-model", "packages/editor-contracts", "packages/mcp-server",
+      "packages/canvas-engine", "packages/document-model", "packages/editor-contracts", "packages/mcp-server", "packages/offline-viewer",
     ]);
     expect(pkg.build.appId).toBe("com.easydraw.local");
     expect(pkg.build.productName).toBe("EasyDraw Local");
     expect(pkg.build.files.some((path: string) => path.startsWith("tests/"))).toBe(false);
-    expect(Object.keys(pkg.dependencies).join(" ")).not.toMatch(/@easydraw\/share-|fastify|ali-oss|better-sqlite3/);
+    expect(Object.keys(pkg.dependencies).join(" ")).not.toMatch(/@easydraw\/share-|fastify|ali-oss|better-sqlite3|electron-updater/);
     expect(JSON.stringify([pkg.build.files, pkg.build.extraResources])).not.toMatch(/apps\/|infra\/|share-api|share-viewer|share-service/);
     expect(pkg.scripts.build).toBe("npm run build:desktop");
     expect(pkg.scripts["build:desktop"]).not.toMatch(/share|website/);
-    for (const path of ["apps", "infra", "src/share", "electron/share-service.cjs", "packages/share-codec", "packages/share-contracts", "packages/share-storage"]) {
+    for (const path of ["apps", "infra", "src/share", "src/features/updates", "electron/share-service.cjs", "electron/update-service.cjs", "packages/share-codec", "packages/share-contracts", "packages/share-storage"]) {
       expect(existsSync(join(root, path)), path).toBe(false);
     }
   });
@@ -37,8 +37,8 @@ describe("local-only distribution", () => {
         };
       },
     });
-    expect(Object.keys(api).join(" ")).not.toMatch(/share|account|registration|password/i);
-    for (const method of ["openProject", "saveProject", "saveProjectAs", "importAsset", "savePng", "setMcpEnabled"]) {
+    expect(Object.keys(api).join(" ")).not.toMatch(/share|account|registration|password|update(?!Skills)/i);
+    for (const method of ["openProject", "saveProject", "saveProjectAs", "importAsset", "savePng", "saveOfflineHtml", "listRecentProjects", "setMcpEnabled"]) {
       expect(api[method], method).toBeTypeOf("function");
     }
   });

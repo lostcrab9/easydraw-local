@@ -219,7 +219,7 @@ export {
   normalizeElementDefaults,
 } from "./elementDefaults";
 export type { ElementDefaults, ElementDefaultsKind } from "./elementDefaults";
-export { PreferencesIcon } from "./components/icons";
+export { AboutIcon, ExportIcon, PreferencesIcon } from "./components/icons";
 
 export {
   getSceneVersion,
@@ -272,7 +272,6 @@ export {
 } from "./element/mutateElement";
 
 export { CaptureUpdateAction } from "./store";
-
 
 export {
   sceneCoordsToViewportCoords,

@@ -6,7 +6,7 @@ import { readObjectsSnapPreference, saveObjectsSnapPreference } from "./objects-
 import { isSupportedCanvasTool } from "./canvas-tool-support";
 import { EditorSession } from "../app/editor-session";
 
-import { CaptureUpdateAction, createObjectLink, parseObjectLink, resolveObjectLink } from "@easydraw/canvas-engine";
+import { CaptureUpdateAction, createObjectLink, newElementWith, parseObjectLink, resolveObjectLink } from "@easydraw/canvas-engine";
 import type { EasyDrawElement } from "@easydraw/canvas-engine/element/types";
 import type { EasyDrawImperativeAPI, EasyDrawProps } from "@easydraw/canvas-engine/types";
 import { getStateForZoom } from "@easydraw/canvas-engine/editor/scene/zoom";
@@ -68,6 +68,7 @@ export function useCanvasUi({ editorSession, canvasSession, api, snapshot, t, se
   const renderEpoch = controller.getCanvasEpoch();
   const sceneElements = snapshot.document.scene.elements;
   const [hasPendingEdit, setHasPendingEdit] = useState(false);
+  const [hasUnsavableEdit, setHasUnsavableEdit] = useState(false);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [objectsSnapModeEnabled, setObjectsSnapModeEnabled] = useState(readObjectsSnapPreference);
   const [activeCustomCanvasTool, setActiveCustomCanvasTool] =
@@ -124,7 +125,7 @@ export function useCanvasUi({ editorSession, canvasSession, api, snapshot, t, se
       currentEpoch = controller.getCanvasEpoch();
       if (changed) {
         viewRecorder.reset();
-        setHasPendingEdit(false); latestSelection.current = []; setSelectedIds([]);
+        setHasPendingEdit(false); setHasUnsavableEdit(false); latestSelection.current = []; setSelectedIds([]);
         const activeCanvasId = controller.getSnapshot().document.activeCanvasId;
         const view = activeCanvasId ? visitedViews.get(activeCanvasId) : undefined;
         // A loading engine fits its initial data itself (CANVAS_CONTENT_FIT); otherwise fit
@@ -146,6 +147,7 @@ export function useCanvasUi({ editorSession, canvasSession, api, snapshot, t, se
     visitedViews.clear();
     canvasSession.reset();
     setHasPendingEdit(false);
+    setHasUnsavableEdit(false);
     latestSelection.current = [];
     setSelectedIds([]);
     didFitContent.current = false;
@@ -250,6 +252,7 @@ export function useCanvasUi({ editorSession, canvasSession, api, snapshot, t, se
 
       const orderedElements = canvasSession.observe(elements, appState, latestApi.current?.getSceneVersion());
       setHasPendingEdit(canvasSession.hasPendingEdit);
+      setHasUnsavableEdit(canvasSession.hasUnsavableEdit);
       const hasActiveCanvasGesture = canvasSession.activeGesture;
       const activeCanvasId = controller.getSnapshot().document.activeCanvasId;
       if (activeCanvasId && appState.zoom) {
@@ -412,10 +415,27 @@ export function useCanvasUi({ editorSession, canvasSession, api, snapshot, t, se
   );
 
   const select = useCallback((ids: string[]) => { latestSelection.current = ids; setSelectedIds(ids); }, []);
+  // Deletes the elements that block saving (and text bound inside them); the
+  // remaining edit then commits like any other canvas change.
+  const deleteUnsavableElements = useCallback(() => {
+    const api = latestApi.current;
+    const ids = new Set(canvasSession.unsavableElementIds());
+    if (!api || !ids.size) return;
+    const elements = api.getSceneElementsIncludingDeleted();
+    for (const element of elements) {
+      if (!element.isDeleted && element.type === "text" && element.containerId && ids.has(element.containerId)) ids.add(element.id);
+    }
+    api.updateScene({
+      elements: elements.map(element => ids.has(element.id) && !element.isDeleted ? newElementWith(element, { isDeleted: true }) : element),
+      appState: { selectedElementIds: {}, selectedGroupIds: {}, editingGroupId: null },
+      captureUpdate: CaptureUpdateAction.NEVER,
+    });
+    setNotice({ tone: "success", text: "已删除异常元素" });
+  }, [canvasSession, setNotice]);
   const getSelection = useCallback(() => latestSelection.current, []);
   const getApi = useCallback(() => latestApi.current, []);
   const requestFit = useCallback(() => { didFitContent.current = false; }, []);
-  return { selectedIds, select, getSelection, getApi, requestFit, activeCustomCanvasTool, hasPendingEdit,
+  return { selectedIds, select, getSelection, getApi, requestFit, activeCustomCanvasTool, hasPendingEdit, hasUnsavableEdit,
     canvasToolbar, handleCanvasChange, objectsSnapModeEnabled, generateLinkForSelection, handleLinkOpen,
-    activateFrameTool, selectCanvasPage, setCanvasZoom };
+    activateFrameTool, selectCanvasPage, setCanvasZoom, deleteUnsavableElements };
 }

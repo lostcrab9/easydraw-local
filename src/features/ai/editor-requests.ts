@@ -11,11 +11,11 @@ import { layoutCanvasText, measureCanvasText, reconcileCanvasBindings, renderedB
 import { renderCanvasScope } from "./canvas-output";
 import { growAiFrameHeights } from "./frame-height";
 import type { EditorRequestPorts } from "./request-ports";
-import { AiEditTasks } from "./edit-tasks";
+import { AiPageActivityTracker, type AiActivityOptions } from "./page-activity";
 
-export function createEditorRequestHandler(ports: EditorRequestPorts) {
+export function createEditorRequestHandler(ports: EditorRequestPorts, activityOptions?: AiActivityOptions) {
   const controller = ports.controller, assets = new CanvasAssets(ports);
-  const tasks = new AiEditTasks(ports);
+  const activity = new AiPageActivityTracker(ports, activityOptions);
   const replay = new Map<string, { fingerprint: string; promise: Promise<unknown> }>();
   let disposed = false;
   let observed = structuredClone(controller.getSnapshot().document);
@@ -68,19 +68,24 @@ export function createEditorRequestHandler(ports: EditorRequestPorts) {
       fonts: FONT_FAMILY, assetSources: ["document", "builtin"], exportFormats: ["png", "svg"],
       coordinates: { unit: "canvas", angle: "radians", opacity: "0–100", frameLocalRequiresUnrotated: true },
       limits: { operations: 500, queryPage: 200, retainedChanges: 100, idempotentRequestsPerSession: 512, outputPixels: 16_000_000, outputEdge: 8192, importBase64BytesPerAsset: 8 * 1024 * 1024 },
-      features: { multiCanvas: true, projectFolders: false, explicitCanvasId: true, editingTarget: "active-canvas", editTasks: "required-for-writes", freeCanvas: true, autoFrameHeight: "grow-only", nestedFrames: false, hiddenElements: false, arbitraryHistoryRollback: false, connectorFrameMembership: "derived-from-both-ends", stickyNotes: "canvas-level-ungrouped", iconSelection: "english-description-vector-top1", vectorColorMode: "tint", svgImagePreservesColors: true },
+      features: { multiCanvas: true, projectFolders: false, explicitCanvasId: true, editingTarget: "active-canvas", freeCanvas: true, autoFrameHeight: "grow-only", nestedFrames: false, hiddenElements: false, arbitraryHistoryRollback: false, connectorFrameMembership: "derived-from-both-ends", stickyNotes: "canvas-level-ungrouped", iconSelection: "english-description-vector-top1", vectorColorMode: "tint", svgImagePreservesColors: true },
     };
-    if (method === "get_status") return { app: "EasyDraw", documentId: document.projectId, canvasId: document.activeCanvasId, canvasName: document.tree.find(n => n.id === document.activeCanvasId)?.name ?? null, canvasCount: Object.keys(document.canvases).length, revision: document.revision,
-      ready: ports.isReady() && Boolean(ports.getApi()), saveState: ports.getSaveState?.() ?? "unknown", elementCount: document.scene.elements.length,
-      tasks: tasks.list() };
+    if (method === "get_status") {
+      if (ports.isReady()) activity.recordRead(document);
+      return { app: "EasyDraw", documentId: document.projectId, canvasId: document.activeCanvasId, canvasName: document.tree.find(n => n.id === document.activeCanvasId)?.name ?? null, canvasCount: Object.keys(document.canvases).length, revision: document.revision,
+        ready: ports.isReady() && Boolean(ports.getApi()), saveState: ports.getSaveState?.() ?? "unknown", elementCount: document.scene.elements.length };
+    }
     if (!ports.isReady()) fail("DOCUMENT_NOT_READY", "Open a document in EasyDraw first");
     if (input.documentId !== document.projectId) fail("DOCUMENT_MISMATCH", "The active document changed", { documentId: document.projectId, revision: document.revision });
-    if (method === "get_project_tree") return { documentId: document.projectId, revision: document.revision, canvasId: document.activeCanvasId, nodes: document.tree };
+    if (method === "get_project_tree") {
+      activity.recordRead(document);
+      return { documentId: document.projectId, revision: document.revision, canvasId: document.activeCanvasId, nodes: document.tree };
+    }
     if (method === "switch_canvas") { ports.flush(); controller.switchCanvas(input.canvasId); return { documentId: document.projectId, revision: document.revision, canvasId: input.canvasId }; }
     if (method === "manage_project_tree") return idempotent(method, input, async () => {
       ports.flush();
       if (controller.getSnapshot().document.revision !== input.baseRevision) fail("REVISION_CONFLICT", "Project changed");
-      const id = controller.manageTree(input.operation, "ai");
+      const id = activity.runAiMutation(() => controller.manageTree(input.operation, "ai"));
       return { ok: true, documentId: document.projectId, revision: controller.getSnapshot().document.revision, nodeId: id };
     });
     if (input.canvasId !== document.activeCanvasId || !document.activeCanvasId) fail("CANVAS_MISMATCH", "Switch to the target canvas and read its state first", { canvasId: document.activeCanvasId });
@@ -88,8 +93,12 @@ export function createEditorRequestHandler(ports: EditorRequestPorts) {
     const assertRequest = () => { assertActive(); if (epoch !== controller.getCanvasEpoch()) fail("CANVAS_SESSION_EXPIRED", "Canvas changed during request"); };
     if (input.revision !== undefined && input.revision !== document.revision) fail("SNAPSHOT_EXPIRED", "Read again at the current revision", { revision: document.revision });
     const envelope = () => ({ documentId: document.projectId, canvasId: document.activeCanvasId, revision: document.revision });
-    if (method === "get_outline") return canvasOutline(document, input.scope, input.offset, input.limit);
+    if (method === "get_outline") {
+      activity.recordRead(document, input.scope);
+      return canvasOutline(document, input.scope, input.offset, input.limit);
+    }
     if (method === "query_elements") {
+      activity.recordRead(document, input.scope);
       const matches = scopeElements(document, input.scope).filter(e => (!input.ids || input.ids.includes(e.id)) && (!input.types || input.types.includes(e.type))
         && (!input.groupIds || input.groupIds.some((g: string) => e.groupIds.includes(g))) && (input.locked === undefined || input.locked === e.locked)
         && (!input.textQuery || [e.id, e.altText, "text" in e ? e.text : "", e.type === "note" ? getNotePlainText(e.content) : "", "name" in e ? e.name : ""].join(" ").toLowerCase().includes(input.textQuery.toLowerCase()))
@@ -101,10 +110,12 @@ export function createEditorRequestHandler(ports: EditorRequestPorts) {
     if (method === "get_changes") {
       if (input.sinceRevision > document.revision) fail("INVALID_REVISION", "sinceRevision is ahead of the document");
       if (input.sinceRevision < (changes[0]?.fromRevision ?? document.revision)) fail("CHANGE_HISTORY_EXPIRED", "Use get_outline and query_elements to refresh");
+      activity.recordRead(document);
       return { ...envelope(), changes: changes.filter(c => c.canvasId === input.canvasId && c.revision > input.sinceRevision) };
     }
     if (method === "get_view_state" || method === "set_view_state") {
       const api = ports.getApi() ?? fail("CANVAS_NOT_READY", "Canvas is not ready");
+      if (method === "get_view_state") activity.recordRead(document);
       if (method === "set_view_state") {
         for (const id of [...input.selection ?? [], ...input.fitIds ?? [], ...input.focusId ? [input.focusId] : []]) if (!document.scene.elements.some(e => e.id === id)) fail("ELEMENT_NOT_FOUND", id);
         if (input.selection) ports.elementReveal?.finish();
@@ -118,8 +129,12 @@ export function createEditorRequestHandler(ports: EditorRequestPorts) {
       const state = api.getAppState();
       return { ...envelope(), selection: ports.getSelection(), focusId: controller.getSnapshot().document.focusedPageElementId, scrollX: state.scrollX, scrollY: state.scrollY, zoom: state.zoom.value };
     }
-    if (method === "search_assets") return { ...envelope(), ...await assets.search(input) };
+    if (method === "search_assets") {
+      activity.recordRead(document);
+      return { ...envelope(), ...await assets.search(input) };
+    }
     if (method === "get_assets") {
+      activity.recordRead(document);
       const items = await Promise.all(input.assetRefs.map((ref: string) => assets.get(ref, input.content)));
       if (items.reduce((total, item) => total + (typeof item.data === "string" ? item.data.length : 0), 0) > 12 * 1024 * 1024) fail("OUTPUT_TOO_LARGE", "Read fewer assets; encoded content exceeds 12MB");
       assertRequest(); return { ...envelope(), items };
@@ -136,10 +151,6 @@ export function createEditorRequestHandler(ports: EditorRequestPorts) {
         if (input.baseRevision !== document.revision) fail("REVISION_CONFLICT", "Document changed", { revision: document.revision });
       };
       checkRevision();
-      const task = input.dryRun ? null : tasks.require(input.taskId);
-      const checkTask = () => { if (task) tasks.assertCurrent(task); };
-      // Reorder resets engine indices for the whole array; only intended
-      // reorder targets and real content changes belong to the edit scope.
       const changedIds = (draft: ProjectDocument) => {
         const before = new Map(document.scene.elements.map(e => [e.id, e]));
         return new Set(draft.scene.elements.filter(e => {
@@ -147,36 +158,14 @@ export function createEditorRequestHandler(ports: EditorRequestPorts) {
           return !old || JSON.stringify({ ...old, index: null }) !== JSON.stringify({ ...e, index: null });
         }).map(e => e.id));
       };
-      // `maintained` holds connectors that only followed their bound elements;
-      // they are outside the scope check unless an operation targets them.
-      const checkCoverage = (draft: ProjectDocument, idMap: Record<string, string>, maintained: ReadonlySet<string> = new Set()) => {
-        if (!task) return;
-        const after = new Map(draft.scene.elements.map(e => [e.id, e]));
-        const targets = new Set([...changedIds(draft)].filter(id => !maintained.has(id)));
-        for (const e of document.scene.elements) if (!after.has(e.id)) targets.add(e.id);
-        for (const op of input.operations) {
-          for (const id of op.ids ?? (op.id ? [op.id] : [])) targets.add(idMap[id] ?? id);
-        }
-        tasks.assertCoverage(task, document, draft, [...targets]);
-      };
-      // Validate targets before icon lookup or asset persistence. The geometry
-      // and memberships are unchanged by removing asset selection fields.
-      if (task) {
-        const operations = input.operations.map((op: Record<string, unknown>) => {
-          const { assetRef: _asset, iconDescription: _icon, ...native } = op;
-          return native;
-        });
-        const preview = executeCanvasOperations(document, { ...input, operations }, new Map());
-        checkCoverage(preview.draft, preview.idMap);
-      }
       const { operations, iconSelections } = await assets.selectIcons(input.operations);
-      assertRequest(); checkRevision(); checkTask();
+      assertRequest(); checkRevision();
       const resolved = new Map<string, ResolvedAsset>();
       for (const op of operations) if ("assetRef" in op && op.assetRef && !resolved.has(op.assetRef)) resolved.set(op.assetRef, await assets.resolve(op.assetRef, input.dryRun));
-      assertRequest(); checkRevision(); checkTask();
+      assertRequest(); checkRevision();
       const { draft, idMap, duplicates, groups, creationOrder } = executeCanvasOperations(document, { ...input, operations }, resolved);
       await layoutCanvasText(document, draft);
-      assertRequest(); checkRevision(); checkTask();
+      assertRequest(); checkRevision();
       const written = changedIds(draft);
       reconcileCanvasBindings(document, draft);
       const before = new Map(document.scene.elements.map(e => [e.id, e]));
@@ -193,47 +182,42 @@ export function createEditorRequestHandler(ports: EditorRequestPorts) {
       const validated = NativeProjectDocumentSchema.safeParse(draft);
       if (!validated.success) fail("VALIDATION_FAILED", validated.error.issues[0]?.message ?? "Invalid document", validated.error.issues);
       if (input.dryRun) return { ok: true, ...envelope(), dryRun: true, idMap, duplicates, groups, affected, iconSelections, frameHeightChanges };
-      // Binding maintenance (connector endpoints and their labels) follows
-      // covered changes; it never widens the scope a task must declare.
       const connectorIds = new Set(draft.scene.elements.filter(e => e.type === "arrow" || e.type === "line").map(e => e.id));
       const maintained = new Set([...changedIds(draft)].filter(id => {
         const e = draft.scene.elements.find(element => element.id === id)!;
         const isConnector = connectorIds.has(id) || (e.type === "text" && e.containerId !== null && connectorIds.has(e.containerId));
         return isConnector && before.has(id) && !written.has(id);
       }));
-      checkTask(); checkCoverage(draft, idMap, maintained);
+      const beforeDocument = document;
       const commit = () => controller.commitAiProjectChange(input.label, input.baseRevision, next => {
         next.scene.elements = draft.scene.elements; next.assets = draft.assets; next.focusedPageElementId = draft.focusedPageElementId;
       }, { reconcileContainers: false });
       // Presentation order follows creation operations, independently of final z-order.
       const created = new Set(affected.createdIds);
-      const result = ports.elementReveal
-        ? ports.elementReveal.commit(creationOrder.filter(id => created.has(id)), commit) : commit();
+      const result = activity.runAiMutation(() => ports.elementReveal
+        ? ports.elementReveal.commit(creationOrder.filter(id => created.has(id)), commit) : commit());
       if (!result.ok) fail(result.code, result.message, { revision: result.revision });
       assets.preloadCommitted([...resolved.keys()]);
       document = controller.getSnapshot().document;
-      if (task) tasks.committed(task);
+      activity.recordWrite(beforeDocument, document, affected, input.hasMore, maintained, input.label);
       return { ...result, documentId: document.projectId, canvasId: document.activeCanvasId, idMap, duplicates, groups, affected, iconSelections, frameHeightChanges };
     });
-    if (method === "begin_task") {
-      const started = tasks.begin(input);
-      if (started) ports.notify({ tone: "neutral", text: `AI 正在处理：${input.label}` });
-      return { ok: true, ...envelope(), taskId: input.taskId };
+    if (method === "measure_text") {
+      activity.recordRead(document);
+      return { ...envelope(), ...await measureCanvasText(input) };
     }
-    if (method === "finish_task") {
-      const presentation = tasks.finish(input.taskId, input.status);
-      return { ok: true, ...envelope(), taskId: input.taskId, status: input.status, ...presentation };
-    }
-    if (method === "measure_text") return { ...envelope(), ...await measureCanvasText(input) };
     if (method === "get_bounds") {
+      activity.recordRead(document, input.scope);
       const items = renderedBounds(scopeElements(document, input.scope), document.scene.elements, input.includeStroke);
       return { ...envelope(), bounds: unionBounds(items), items };
     }
     if (method === "capture" || method === "export") {
       ports.elementReveal?.finish();
+      if (method === "capture") activity.recordRead(document, input.scope);
       const result = await renderCanvasScope(document, input, ports.getApi()?.getFiles() ?? null); assertRequest(); return result;
     }
     if (method === "inspect_geometry") {
+      activity.recordRead(document, input.scope);
       const elements = scopeElements(document, input.scope), rects = renderedBounds(elements, document.scene.elements, false);
       const issues: unknown[] = [], push = (issue: unknown) => { if (issues.length < input.limit + 1) issues.push(issue); };
       for (const [i, e] of elements.entries()) {
@@ -264,12 +248,13 @@ export function createEditorRequestHandler(ports: EditorRequestPorts) {
       const entry = (input.action === "undo" ? history.undo : history.redo).at(-1);
       if (!input.transactionId || entry?.id !== input.transactionId || entry?.source !== "ai") fail("HISTORY_CONFLICT", "Expected latest AI transaction does not match");
       ports.elementReveal?.finish();
-      const ok = input.action === "undo" ? controller.undo() : controller.redo();
+      const ok = activity.runAiMutation(() => input.action === "undo" ? controller.undo() : controller.redo());
       document = controller.getSnapshot().document;
       return { ok, ...envelope(), transactionId: input.transactionId };
     }
     return fail("METHOD_NOT_FOUND", method);
   };
-  handle.dispose = () => { disposed = true; stopChanges(); tasks.dispose(); replay.clear(); };
+  handle.clearActivity = () => { activity.clear(); };
+  handle.dispose = () => { disposed = true; stopChanges(); activity.dispose(); replay.clear(); };
   return handle;
 }

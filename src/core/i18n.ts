@@ -120,6 +120,14 @@ const english: Record<string, string> = {
   "打开项目": "Open project",
   "保存项目": "Save project",
   "另存项目": "Save project as",
+  "导出为 HTML…": "Export as HTML…",
+  "正在导出 HTML…": "Exporting HTML…",
+  "已导出 HTML：{name}": "Exported HTML: {name}",
+  "已导出 HTML：{name}。图片保存在同目录的「{folder}」文件夹，发送时请一并附上": "Exported HTML: {name}. Images are in the “{folder}” folder next to it; send them together.",
+  "{count} 张图片未能复制，导出的页面中会显示为占位图": "{count} image(s) could not be copied and will show as placeholders",
+  "浏览器预览不支持导出 HTML": "HTML export is only available in the desktop app",
+  "请先保存项目": "Save the project first",
+  "已取消导出": "Export canceled",
   "撤销": "Undo",
   "重做": "Redo",
   "剪切": "Cut",
@@ -252,7 +260,7 @@ const english: Record<string, string> = {
   "无法连接或应用未就绪：确认 EasyDraw 已启动、项目已打开、MCP 访问已开启，并检查启动路径是否仍有效。": "Cannot connect or app not ready: confirm that EasyDraw is running, a project is open, and MCP access is enabled. Check that the launch paths are still valid.",
   "4. 可选：产品草图 Skill": "4. Optional: product sketch skill",
   "MCP 连接不依赖 Skill。需要产品草图工作方法时，读取下方目录中的 SKILL.md 及引用文件；需要安装时，将整个目录复制到你支持的 Skill 目录。": "MCP does not require a skill. For product sketch guidance, read SKILL.md and its references from the directory below. To install it, copy the entire directory to a skills location you support.",
-  "实际编辑前先调用 get_capabilities 了解能力和限制，再调用 begin_task；按最新 revision 提交修改，完成验证后调用 finish_task。": "Before editing, call get_capabilities to learn the capabilities and limits, then begin_task. Submit changes against the latest revision and call finish_task after verification.",
+  "实际编辑前先调用 get_capabilities 了解能力和限制，按最新 revision 提交修改并完成验证。": "Before editing, call get_capabilities to learn the capabilities and limits, then submit changes against the latest revision and verify the result.",
   "完整接入指南已复制，可直接粘贴给 Agent。": "Full setup guide copied. Paste it directly to your agent.",
   "无法复制接入指南，请稍后重试。": "Could not copy the setup guide. Try again later.",
   "打开项目并开启 MCP 访问。": "Open a project and enable MCP access.",
@@ -346,8 +354,18 @@ const english: Record<string, string> = {
   "取消": "Cancel",
   "选择图片": "Choose image",
   "开始一个项目": "Start a project",
-  "打开已有项目，或选择保存位置创建新项目。":
-    "Open an existing project or choose where to save a new one.",
+  "继续最近的项目，或新建、打开其他项目。":
+    "Pick up a recent project, or create or open another one.",
+  "最近打开": "Recent",
+  "清空": "Clear",
+  "打开或新建的项目会出现在这里，点击即可继续编辑。":
+    "Projects you open or create appear here. Click one to keep editing.",
+  "打开 {name}": "Open {name}",
+  "{name}（文件已移动或删除）": "{name} (file moved or deleted)",
+  "正在打开…": "Opening…",
+  "文件已移动或删除": "File moved or deleted",
+  "从最近列表移除 {name}": "Remove {name} from recent",
+  "从列表移除": "Remove from list",
   "正在选择保存位置": "Choosing a save location",
   "创建空白画布并立即保存": "Create a blank canvas and save it now",
   "正在选择项目文件": "Choosing a project file",
@@ -499,6 +517,14 @@ const english: Record<string, string> = {
     "The project and its assets are saved and can be moved together to another computer",
   "已撤销上一笔完整事务": "Undid the previous transaction",
   "没有可撤销的事务": "There is no transaction to undo",
+  "画布中有无法保存的元素，可通过撤销或删除元素处理":
+    "Some elements on the canvas can't be saved. Undo, or delete them.",
+  "请先结束拖拽或文字编辑，再执行此操作":
+    "Finish dragging or text editing first, then try again",
+  "删除异常元素": "Delete them",
+  "有无法保存的元素": "Some elements can't be saved",
+  "已删除异常元素": "Deleted the elements that couldn't be saved",
+  "已撤销到上次保存": "Reverted to the last saved state",
   "已重做上一笔完整事务": "Redid the previous transaction",
   "没有可重做的事务": "There is no transaction to redo",
   "截图导出失败": "Page export failed",
@@ -506,6 +532,12 @@ const english: Record<string, string> = {
   "请在桌面应用中复制页面截图":
     "Copy page captures from the desktop app",
   "AI 正在编辑页面：{pages}": "AI is editing pages: {pages}",
+  "AI 正在阅读页面：{pages}": "AI is reading pages: {pages}",
+  "阅读中": "Reading",
+  "编辑中": "Editing",
+  "关于 EasyDraw…": "About EasyDraw…",
+  "关闭关于": "Close About",
+  "版本 {version}": "Version {version}",
 };
 
 const iconGroups: Record<string, string> = {

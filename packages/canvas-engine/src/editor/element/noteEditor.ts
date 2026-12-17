@@ -1,4 +1,4 @@
-import { getNotePlainText } from "@easydraw/document-model";
+import { getNotePlainText } from "@easydraw/document-model/note";
 import { KEYS } from "../keys";
 import { CLASSES, POINTER_BUTTON } from "../constants";
 import { getFontString, isWritableElement } from "../utils";

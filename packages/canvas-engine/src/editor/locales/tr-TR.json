@@ -396,7 +396,6 @@
     "label": {
       "withBackground": "Arka plan",
       "onlySelected": "Sadece seçilen",
-      "darkMode": "Karanlık mod",
       "embedScene": "Sahne yerleştir",
       "scale": "Ölçeklendir",
       "padding": "Dış boşluk"
@@ -438,7 +437,7 @@
     "addedToLibrary": "Kütüphaneye eklendi",
     "copyStyles": "Stiller kopyalandı.",
     "copyToClipboard": "Panoya kopyalandı.",
-    "copyToClipboardAsPng": "{{exportSelection}} panoya PNG olarak\n({{exportColorScheme}}) kopyalandı",
+    "copyToClipboardAsPng": "{{exportSelection}} panoya PNG olarak kopyalandı",
     "fileSaved": "Dosya kaydedildi.",
     "fileSavedToFilename": "{filename} kaydedildi",
     "canvas": "tuval",

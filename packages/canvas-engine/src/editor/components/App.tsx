@@ -155,7 +155,7 @@ import {
   type ElementDefaults,
 } from "../elementDefaults";
 import { getNoteAutoHeight } from "../renderer/note";
-import { NOTE_DEFAULTS } from "@easydraw/document-model";
+import { NOTE_DEFAULTS } from "@easydraw/document-model/note";
 import {
   hasBoundTextElement,
   isArrowElement,
@@ -1744,11 +1744,13 @@ class App extends React.Component<AppProps, AppState> {
                           )}
                         {this.state.toast !== null && (
                           <Toast
+                            key={this.toastKey}
                             message={this.state.toast.message}
                             onClose={() => this.setToast(null)}
                             duration={this.state.toast.duration}
                             closable={this.state.toast.closable}
                             tone={this.state.toast.tone}
+                            action={this.state.toast.action}
                           />
                         )}
                         {this.state.contextMenu && (
@@ -3893,7 +3895,11 @@ class App extends React.Component<AppProps, AppState> {
     this.setState(state);
   };
 
+  // Each setToast call is a new notice: remounting restarts its timer even when
+  // the same message is shown again.
+  private toastKey = 0;
   setToast = (toast: AppState["toast"]) => {
+    if (toast) this.toastKey++;
     this.setState({ toast });
   };
 

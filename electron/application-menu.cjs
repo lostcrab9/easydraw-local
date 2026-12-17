@@ -32,11 +32,6 @@ const installApplicationMenu = (mainWindow) => {
           accelerator: "CmdOrCtrl+Shift+S",
           click: () => sendMenuCommand(mainWindow, "save-project-as"),
         },
-        { type: "separator" },
-        {
-          label: localeText("设置…", "Settings…"),
-          click: () => sendMenuCommand(mainWindow, "open-settings"),
-        },
       ],
     },
     {

@@ -13,6 +13,7 @@
     }
 
     &__islands-container {
+      margin-top: 1.25rem;
       display: grid;
       @media screen and (min-width: 1024px) {
         grid-template-columns: 1fr 1fr;

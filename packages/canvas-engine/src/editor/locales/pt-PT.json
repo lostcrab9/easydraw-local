@@ -396,7 +396,6 @@
     "label": {
       "withBackground": "",
       "onlySelected": "",
-      "darkMode": "",
       "embedScene": "Cena embutida",
       "scale": "",
       "padding": "Espaçamento"
@@ -438,7 +437,7 @@
     "addedToLibrary": "Acrescentado à biblioteca",
     "copyStyles": "Estilos copiados.",
     "copyToClipboard": "Copiado para a área de transferência.",
-    "copyToClipboardAsPng": "{{exportSelection}} copiado para a área de transferência como PNG\n({{exportColorScheme}})",
+    "copyToClipboardAsPng": "{{exportSelection}} copiado para a área de transferência como PNG",
     "fileSaved": "Ficheiro guardado.",
     "fileSavedToFilename": "Guardado como {filename}",
     "canvas": "área de desenho",

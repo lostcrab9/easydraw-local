@@ -30,7 +30,7 @@ import {
   isUsingAdaptiveRadius,
 } from "../element/typeChecks";
 import { randomId } from "../random";
-import { NOTE_DEFAULTS } from "@easydraw/document-model";
+import { NOTE_DEFAULTS } from "@easydraw/document-model/note";
 import {
   DEFAULT_FONT_FAMILY,
   DEFAULT_TEXT_ALIGN,

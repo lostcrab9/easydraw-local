@@ -1,0 +1,19 @@
+{
+  "name": "@easydraw/offline-viewer",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Standalone read-only viewer embedded in EasyDraw offline HTML exports, plus its payload format",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "build": "node ../../scripts/build-offline-viewer.mjs"
+  },
+  "dependencies": {
+    "@easydraw/canvas-engine": "0.4.0",
+    "@easydraw/document-model": "0.4.0",
+    "roughjs": "4.6.4"
+  }
+}

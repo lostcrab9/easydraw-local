@@ -46,13 +46,12 @@ app.whenReady().then(async () => {
     });
     const call = (method, params) => new Promise((resolve, reject) => {
       const id = String(++sequence); waiting.set(id, { resolve, reject });
-      socket.send(JSON.stringify({ type: "request", id, method, params: method === "apply_operations" ? { taskId: "note-edit", ...params } : params }));
+      socket.send(JSON.stringify({ type: "request", id, method, params: method === "apply_operations" ? { hasMore: false, ...params } : params }));
     });
 
     let status = await call("get_status", {});
     const doc = { documentId: status.documentId, canvasId: status.canvasId };
     const scope = { kind: "document" };
-    await call("begin_task", { ...doc, taskId: "note-edit", label: "Note test", scope });
     const initial = await call("query_elements", { ...doc, scope, limit: 200 });
     if (initial.elements.length) {
       await call("apply_operations", { ...doc, baseRevision: status.revision, requestId: "clear", label: "Clear test fixture",
@@ -64,7 +63,6 @@ app.whenReady().then(async () => {
         { op: "create", element: { id: "page", type: "frame", name: "Login", x: 80, y: 80, width: 420, height: 360 } },
         { op: "create", element: { id: "button", type: "rectangle", frameId: "page", x: 120, y: 360, width: 160, height: 44, backgroundColor: "#1f6feb", fillStyle: "solid", roughness: 0 } },
       ] });
-    await call("finish_task", { ...doc, taskId: "note-edit", status: "completed" });
     await call("set_view_state", { ...doc, scrollX: 0, scrollY: 0, zoom: 1, selection: [] });
     await delay(300);
 

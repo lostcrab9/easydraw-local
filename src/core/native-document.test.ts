@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createNativeElement, NativeProjectDocumentSchema, normalizeSceneElements, reconcilePageAggregates } from "@easydraw/document-model";
+import { createNativeElement, NativeProjectDocumentSchema, normalizeSceneElements, reconcilePageAggregates, type EasyDrawArrowElement, type LocalPoint } from "@easydraw/document-model";
 import { ApplyOperationsSchema, createInitialDocument } from "./protocol";
 import { executeCanvasOperations } from "./canvas-commands";
 import { SceneController } from "./scene-controller";
@@ -44,7 +44,7 @@ describe("owned native document rules", () => {
     const opened = new SceneController(document).getSnapshot().document;
     expect(opened.scene.elements.find((element) => element.id === "arrow")).toMatchObject({ startBinding: null, endBinding: { elementId: "page" } });
     const { draft } = executeCanvasOperations(opened, ApplyOperationsSchema.parse({ documentId: opened.projectId, canvasId: opened.activeCanvasId!, baseRevision: 0,
-      requestId: "unrelated", label: "Unrelated", operations: [{ op: "update", id: "other", patch: { backgroundColor: "#abcdef" } }] }), new Map());
+      requestId: "unrelated", label: "Unrelated", hasMore: false, operations: [{ op: "update", id: "other", patch: { backgroundColor: "#abcdef" } }] }), new Map());
     expect(draft.scene.elements.find((element) => element.id === "other")).toMatchObject({ backgroundColor: "#abcdef" });
     expect(draft.scene.elements.find((element) => element.id === "page")?.boundElements).toEqual([{ id: "arrow", type: "arrow" }]);
   });
@@ -64,7 +64,7 @@ describe("owned native document rules", () => {
     const connector = createNativeElement({
       id: "connector", type: "arrow", x: 0, y: 0, width: 100, height: 20,
       frameId: page.id, boundElements: [{ id: "connector-label", type: "text" }],
-    });
+    }) as EasyDrawArrowElement;
     const label = createNativeElement({
       id: "connector-label", type: "text", x: 20, y: 0, width: 60, height: 20,
       text: "Next", containerId: connector.id, frameId: page.id,
@@ -84,7 +84,7 @@ describe("owned native document rules", () => {
     expect(frameOf(inside, line.id)).toBe(page.id);
 
     // One end outside: the connector stays on the canvas even if it claimed the page.
-    const leaving = { ...connector, points: [[0, 0], [400, 20]] as typeof connector.points, width: 400 };
+    const leaving = { ...connector, points: [[0, 0] as LocalPoint, [400, 20] as LocalPoint], width: 400 };
     const outside = normalizeSceneElements([page, leaving, label, line]);
     expect(frameOf(outside, connector.id)).toBeNull();
     expect(frameOf(outside, label.id)).toBeNull();

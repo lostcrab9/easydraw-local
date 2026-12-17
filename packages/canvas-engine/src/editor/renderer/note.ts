@@ -1,4 +1,4 @@
-import { getNotePlainText, NOTE_DEFAULTS } from "@easydraw/document-model";
+import { getNotePlainText, NOTE_DEFAULTS } from "@easydraw/document-model/note";
 import type { EasyDrawNoteElement } from "../element/types";
 import { getFontFamilyString, getFontString, isRTL } from "../utils";
 import { wrapText } from "../element/textWrapping";

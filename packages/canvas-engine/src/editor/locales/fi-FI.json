@@ -396,7 +396,6 @@
     "label": {
       "withBackground": "",
       "onlySelected": "",
-      "darkMode": "",
       "embedScene": "",
       "scale": "",
       "padding": ""
@@ -438,7 +437,7 @@
     "addedToLibrary": "Lisätty kirjastoon",
     "copyStyles": "Tyylit kopioitiin.",
     "copyToClipboard": "Kopioitiin leikepöydälle.",
-    "copyToClipboardAsPng": "Kopioitiin {{exportSelection}} leikepöydälle PNG:nä\n({{exportColorScheme}})",
+    "copyToClipboardAsPng": "Kopioitiin {{exportSelection}} leikepöydälle PNG:nä",
     "fileSaved": "Tiedosto tallennettu.",
     "fileSavedToFilename": "Tallennettiin kohteeseen {filename}",
     "canvas": "piirtoalue",

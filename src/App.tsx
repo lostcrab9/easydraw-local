@@ -3,30 +3,34 @@ import { CANVAS_CONTENT_FIT, useCanvasUi } from "./canvas/use-canvas-ui";
 import { useWorkspaceInteraction } from "./canvas/workspace-interaction";
 import { LibrarySidebar } from "./components/LibrarySidebar";
 import { IconLibraryPopover } from "./features/assets/IconLibraryPopover";
-import { SettingsDialog } from "./components/SettingsDialog";
 import { PreferencesDialog } from "./components/PreferencesDialog";
+import { AboutDialog } from "./components/AboutDialog";
 import { readElementDefaults, saveElementDefaults } from "./features/preferences/element-defaults";
 import { McpDialog } from "./components/McpDialog";
 import { hasSkillUpdate, SKILL_UPDATE_STORAGE_KEY } from "./core/skill-update";
 import { ApplicationMenu } from "./components/ApplicationMenu";
 import { ProjectService } from "./app/project-service";
+import { ProjectThumbnailScheduler } from "./app/project-thumbnail";
+import { StartScreen } from "./components/StartScreen";
+import { exportOfflineHtml } from "./features/offline-export/offline-export";
+import { desktopOfflineExportIo } from "./features/offline-export/desktop-io";
 import { useAssets } from "./features/assets/use-assets";
 import { useMaterials } from "./features/materials/use-materials";
 import { startAiSession } from "./features/ai/ai-session";
+import type { AiActivityState } from "./features/ai/page-activity";
 import { AiElementRevealQueue } from "./features/ai/element-reveal-queue";
 
 import type { Notice } from "./app/ports";
-import { CanvasSession } from "./canvas/canvas-session";
+import { CANVAS_UNSAVABLE_MESSAGE, CanvasSession } from "./canvas/canvas-session";
 import { EditorSession } from "./app/editor-session";
 
 import { isVectorElement } from "./core/element-commands";
-import { EasyDraw, MainMenu, PreferencesIcon, type ElementDefaults } from "@easydraw/canvas-engine";
+import { AboutIcon, EasyDraw, ExportIcon, MainMenu, PreferencesIcon, type ElementDefaults } from "@easydraw/canvas-engine";
 
 import type { EasyDrawImperativeAPI } from "@easydraw/canvas-engine/types";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 
 import { createPortal } from "react-dom";
-import easyDrawIconUrl from "../assets/branding/easydraw-icon.svg";
 import leftSidebarIcon from "../assets/icons/left-sidebar.svg";
 import { CanvasViewportOverlay, CanvasZoomControl } from "./components/CanvasViewportUi";
 
@@ -116,8 +120,8 @@ export default function App() {
   const canvasWrapRef = useRef<HTMLDivElement | null>(null);
   const canHandleShortcut = useWorkspaceInteraction(workspaceRef, canvasWrapRef);
   const [locale, setLocale] = useState<AppLocale>(initialLocale);
-  const [settingsOpen, setSettingsOpen] = useState(false);
   const [preferencesOpen, setPreferencesOpen] = useState(false);
+  const [aboutOpen, setAboutOpen] = useState(false);
   const [elementDefaults, setElementDefaults] = useState(readElementDefaults);
   const updateElementDefaults = useCallback((next: ElementDefaults) => {
     setElementDefaults(next);
@@ -146,13 +150,43 @@ export default function App() {
   const { projectPath, saveState, startupResolved, startupAction, startupError } =
     useSyncExternalStore(projectService.subscribe, projectService.getSnapshot);
   useEffect(() => projectService.connect(), [projectService]);
+  const apiRef = useRef(api);
+  apiRef.current = api;
+  const [thumbnails] = useState(() => new ProjectThumbnailScheduler(() => apiRef.current,
+    payload => window.easydrawDesktop?.setRecentProjectThumbnail(payload) ?? Promise.resolve()));
+  useEffect(() => () => thumbnails.cancel(), [thumbnails]);
+  useEffect(() => {
+    if (projectPath && saveState === "saved" && api) thumbnails.request(projectPath);
+  }, [thumbnails, projectPath, saveState, api]);
   const newProject = () => projectService.create(locale);
   const openProject = () => projectService.open();
   const saveProject = (forceSaveAs = false) => projectService.save(forceSaveAs);
-  const { selectedIds, select, getSelection, getApi, requestFit, activeCustomCanvasTool, hasPendingEdit,
+  const exportHtml = async () => {
+    if (!window.easydrawDesktop) { setNotice({ tone: "warning", text: t("浏览器预览不支持导出 HTML") }); return; }
+    setNotice({ tone: "neutral", text: t("正在导出 HTML…") });
+    try {
+      const document = await projectService.prepareExportSnapshot();
+      const path = projectService.getSnapshot().projectPath;
+      const result = await exportOfflineHtml({ document, projectPath: path, locale, io: desktopOfflineExportIo(path) });
+      if (!result) { setNotice({ tone: "neutral", text: t("已取消导出") }); return; }
+      const name = result.filePath.split(/[\\/]/).pop() ?? result.filePath;
+      const folder = result.assetDirectory?.split(/[\\/]/).pop();
+      const text = folder
+        ? t("已导出 HTML：{name}。图片保存在同目录的「{folder}」文件夹，发送时请一并附上", { name, folder })
+        : t("已导出 HTML：{name}", { name });
+      setNotice(result.missingBitmaps
+        ? { tone: "warning", text: `${text} ${t("{count} 张图片未能复制，导出的页面中会显示为占位图", { count: result.missingBitmaps })}` }
+        : { tone: "success", text });
+    } catch (error) {
+      setNotice({ tone: "danger", text: localizeRuntimeMessage(locale, error) });
+    }
+  };
+  const { selectedIds, select, getSelection, getApi, requestFit, activeCustomCanvasTool, hasPendingEdit, hasUnsavableEdit,
     canvasToolbar, handleCanvasChange, objectsSnapModeEnabled, generateLinkForSelection, handleLinkOpen,
-    activateFrameTool, selectCanvasPage, setCanvasZoom } =
+    activateFrameTool, selectCanvasPage, setCanvasZoom, deleteUnsavableElements } =
     useCanvasUi({ editorSession, canvasSession, api, snapshot, t, setNotice, canHandleShortcut });
+  // State re-renders on canvas changes; the live getter clears it as soon as the edit commits or is discarded.
+  const canvasUnsavable = hasUnsavableEdit && canvasSession.hasUnsavableEdit;
   const activateCanvas = useCallback((id: string) => {
     try { canvasSession.flush(); controller.switchCanvas(id); }
     catch (error) { setNotice({ tone: "warning", text: (error as Error).message }); }
@@ -176,9 +210,10 @@ export default function App() {
     useState<LeftPanelTab>("canvases");
   const [openAppMenu, setOpenAppMenu] =
     useState<AppMenuName | null>(null);
-  const [aiConstructionPagePhases, setAiConstructionPagePhases] = useState<
-    Record<string, "active" | "leaving">
-  >({});
+  const [aiActivePageIds, setAiActivePageIds] = useState<string[]>([]);
+  const [aiBusy, setAiBusy] = useState(false);
+  const [aiActivity, setAiActivity] = useState<AiActivityState | null>(null);
+  const [retainedAiStatusText, setRetainedAiStatusText] = useState("");
   const [iconLibraryOpen, setIconLibraryOpen] = useState(false);
   useEffect(() => {
     window.localStorage.setItem(LOCALE_STORAGE_KEY, locale);
@@ -187,10 +222,32 @@ export default function App() {
   }, [locale]);
 
   const pages = getPageElements(snapshot.document);
-  const aiConstructionPages = pages.flatMap((item) => {
-    const phase = aiConstructionPagePhases[item.id];
-    return phase ? [{ page: item, phase }] : [];
+  const pageById = new Map(pages.map((item) => [item.id, item]));
+  const effectiveAiActivity: AiActivityState | null =
+    aiActivity ??
+    (aiBusy || aiActivePageIds.length > 0
+      ? { mode: "editing", label: null, pageIds: aiActivePageIds }
+      : null);
+  const aiActivityPages = (effectiveAiActivity?.pageIds ?? []).flatMap((id) => {
+    const page = pageById.get(id);
+    return page
+      ? [{ page, phase: "active" as const, mode: effectiveAiActivity!.mode }]
+      : [];
   });
+  const aiActivityMode =
+    connection === "connected" ? (effectiveAiActivity?.mode ?? null) : null;
+  const isAiEditing = aiActivityMode === "editing";
+  const isAiReading = aiActivityMode === "reading";
+  const liveAiStatusText = isAiEditing
+    ? t("编辑中")
+    : isAiReading
+      ? t("阅读中")
+      : "";
+  useEffect(() => {
+    if (liveAiStatusText) setRetainedAiStatusText(liveAiStatusText);
+  }, [liveAiStatusText]);
+  const aiPillExpanded = isAiEditing || isAiReading;
+  const aiPillDisplayText = liveAiStatusText || retainedAiStatusText;
   const selectedPageId =
     pages.find((item) => selectedIds.includes(item.id))?.id ?? null;
   const selectedIconElements = useMemo(() => {
@@ -276,9 +333,16 @@ export default function App() {
   // and every message looks the same. A notice raised before the canvas
   // mounts shows once the engine is ready.
   useEffect(() => {
+    // Any command refused by an uncommittable canvas carries this message, possibly
+    // behind a prefix such as "保存失败：", so offer one click to remove the culprit.
+    const unsavable = notice.text.includes(CANVAS_UNSAVABLE_MESSAGE);
     api?.setToast({
       message: localizeRuntimeMessage(locale, notice.text),
       tone: NOTICE_TOAST_TONES[notice.tone],
+      ...(unsavable && {
+        duration: 5000,
+        action: { label: t("删除异常元素"), onClick: deleteUnsavableElements },
+      }),
     });
     // Locale is left out on purpose: switching language must not replay the last notice.
   }, [api, notice]);
@@ -288,9 +352,9 @@ export default function App() {
       if (event.isComposing || event.keyCode === 229) return;
       if (event.key === "Escape") {
         setOpenAppMenu(null);
-        setSettingsOpen(false);
         setMcpDialogOpen(false);
         setIconLibraryOpen(false);
+        setAboutOpen(false);
       }
     };
     window.addEventListener("keydown", closeMenu);
@@ -298,7 +362,7 @@ export default function App() {
   }, []);
 
   useEffect(() => editorSession.subscribe(() => {
-    setAiConstructionPagePhases({});
+    setAiActivePageIds([]); setAiBusy(false); setAiActivity(null);
   }), []);
   useEffect(() => {
     const desktop = window.easydrawDesktop;
@@ -316,7 +380,7 @@ export default function App() {
       getSaveState: () => projectService.getSnapshot().saveState,
       notify: setNotice,
       preloadAssets: preloadInsertedAssets,
-      setConnection, setPhases: setAiConstructionPagePhases,
+      setConnection, setActivePages: setAiActivePageIds, setAiBusy, setAiActivity,
     });
     let stop = start();
     const unsubscribe = editorSession.subscribe(() => { stop?.(); stop = start(); });
@@ -366,8 +430,6 @@ export default function App() {
         void saveProject();
       } else if (command === "save-project-as") {
         void saveProject(true);
-      } else if (command === "open-settings") {
-        setSettingsOpen(true);
       }
     });
   });
@@ -377,7 +439,11 @@ export default function App() {
   }), [projectService]);
 
   const undo = () => {
-    try { canvasSession.flush(); } catch (error) { setNotice({ tone: "warning", text: (error as Error).message }); return; }
+    try { canvasSession.flush(); } catch (error) {
+      // An edit that can never be committed would otherwise block undo itself.
+      if (canvasSession.discardUnsavable()) { setNotice({ tone: "neutral", text: "已撤销到上次保存" }); return; }
+      setNotice({ tone: "warning", text: (error as Error).message }); return;
+    }
     elementReveal.finish();
     setNotice(
       controller.undo()
@@ -397,60 +463,14 @@ export default function App() {
   };
 
   const startupScreen = (
-    <div className="start-screen">
-      <header className="start-brand" aria-label="EasyDraw">
-        <img
-          className="start-brand-mark"
-          src={easyDrawIconUrl}
-          alt=""
-          aria-hidden="true"
-          draggable={false}
-        />
-        <span>EasyDraw</span>
-      </header>
-      <main className="start-content" aria-labelledby="start-title">
-        <div className="start-heading">
-          <h1 id="start-title">{t("开始一个项目")}</h1>
-          <p>{t("打开已有项目，或选择保存位置创建新项目。")}</p>
-        </div>
-        <div className="start-actions" aria-busy={Boolean(startupAction)}>
-          <button
-            className="start-action start-action--primary"
-            data-start-action="new-project"
-            onClick={() => void newProject()}
-            disabled={Boolean(startupAction)}
-          >
-            <span>{t("新建项目")}</span>
-            <small>
-              {startupAction === "new-project"
-                ? t("正在选择保存位置")
-                : t("创建空白画布并立即保存")}
-            </small>
-          </button>
-          <button
-            className="start-action start-action--secondary"
-            data-start-action="open-project"
-            onClick={() => void openProject()}
-            disabled={Boolean(startupAction)}
-          >
-            <span>{t("打开项目")}</span>
-            <small>
-              {startupAction === "open-project"
-                ? t("正在选择项目文件")
-                : t("从本地继续编辑已有项目")}
-            </small>
-          </button>
-        </div>
-        <p className="start-save-note">
-          {t("正式项目会在停止修改 900ms 后自动保存。")}
-        </p>
-        {startupError && (
-          <p className="start-error" role="alert">
-            {localizeRuntimeMessage(locale, startupError)}
-          </p>
-        )}
-      </main>
-    </div>
+    <StartScreen
+      t={t}
+      locale={locale}
+      startupAction={startupAction}
+      error={startupError && localizeRuntimeMessage(locale, startupError)}
+      newProject={newProject}
+      openProject={projectPath => projectService.open(projectPath)}
+    />
   );
 
   const redesignedApp = (
@@ -465,7 +485,7 @@ export default function App() {
         hasIconSelection ? "has-icon-selection" : "",
       ].join(" ")}
     >
-      <ApplicationMenu {...{ t, openAppMenu, setOpenAppMenu, newProject, openProject, saveProject, setSettingsOpen, undo, redo, leftPanelOpen, setLeftPanelOpen, setCanvasZoom }} snapshot={{ ...snapshot, canUndo: snapshot.canUndo || (hasPendingEdit && canvasSession.hasPendingEdit) }} />
+      <ApplicationMenu {...{ t, openAppMenu, setOpenAppMenu, newProject, openProject, saveProject, undo, redo, leftPanelOpen, setLeftPanelOpen, setCanvasZoom }} snapshot={{ ...snapshot, canUndo: snapshot.canUndo || (hasPendingEdit && canvasSession.hasPendingEdit) }} />
 
       <main className="workspace">
         <div
@@ -519,7 +539,15 @@ export default function App() {
                 {t("偏好设置…")}
               </MainMenu.Item>
               <MainMenu.DefaultItems.SaveAsImage />
+              {window.easydrawDesktop && (
+                <MainMenu.Item icon={ExportIcon} onSelect={() => void exportHtml()} data-testid="main-menu-export-html">
+                  {t("导出为 HTML…")}
+                </MainMenu.Item>
+              )}
               <MainMenu.DefaultItems.Help />
+              <MainMenu.Item icon={AboutIcon} onSelect={() => setAboutOpen(true)} data-testid="main-menu-about">
+                {t("关于 EasyDraw…")}
+              </MainMenu.Item>
               <MainMenu.DefaultItems.ClearCanvas />
               <MainMenu.Separator />
               <MainMenu.DefaultItems.ChangeCanvasBackground />
@@ -532,7 +560,7 @@ export default function App() {
             api={api}
             key={`${snapshot.document.projectId}:${snapshot.document.activeCanvasId}`}
             hostRef={canvasWrapRef}
-            pages={aiConstructionPages}
+            pages={aiActivityPages}
             locale={locale}
           />
 
@@ -554,9 +582,11 @@ export default function App() {
             </button>
             <span className="native-menu-space" aria-hidden="true" />
             <span className="project-file" title={projectFileName}>
+              {/* Disk writes can all succeed while an unsavable canvas edit keeps every later change off disk. */}
               <span
-                className={`save-indicator save-indicator--${saveState}`}
-                aria-label={t(saveLabel[saveState])}
+                className={`save-indicator save-indicator--${canvasUnsavable ? "error" : saveState}`}
+                aria-label={t(canvasUnsavable ? "有无法保存的元素" : saveLabel[saveState])}
+                title={canvasUnsavable ? t("有无法保存的元素") : undefined}
               />
               {projectFileName}
             </span>
@@ -584,18 +614,31 @@ export default function App() {
 
           <div className="canvas-top-right">
             <button
-              className={`mcp-status-control mcp-status-control--${connection}`}
+              className={[
+                "mcp-status-control",
+                `mcp-status-control--${connection}`,
+                aiPillExpanded ? "mcp-status-control--expanded" : "",
+                isAiReading ? "mcp-status-control--reading" : "",
+                isAiEditing ? "mcp-status-control--busy mcp-status-control--editing" : "",
+              ].filter(Boolean).join(" ")}
+              data-ai-mode={aiActivityMode ?? "idle"}
               onClick={() => setMcpDialogOpen(true)}
               aria-label={t("打开 AI 设置")}
               aria-haspopup="dialog"
               aria-expanded={mcpDialogOpen}
-              title={t(connectionLabel[connection])}
+              title={liveAiStatusText ? `${t(connectionLabel[connection])} · ${liveAiStatusText}` : t(connectionLabel[connection])}
             >
               <span
                 className={`connection-dot connection-dot--${connection}`}
                 aria-hidden="true"
               />
-              <span>AI</span>
+              <span className="mcp-status-control__title">AI</span>
+              <span className="mcp-status-control__detail" aria-hidden={!aiPillExpanded}>
+                <span className="mcp-status-control__detail-inner">
+                  <span className="mcp-status-control__divider" aria-hidden="true" />
+                  <span className="mcp-status-control__label">{aiPillDisplayText}</span>
+                </span>
+              </span>
             </button>
             <CanvasZoomControl {...{ api, setCanvasZoom, t }} />
           </div>
@@ -669,7 +712,7 @@ export default function App() {
 
       {mcpDialogOpen && <McpDialog {...{ mcpDialogOpen, setMcpDialogOpen, t, mcpRuntime, mcpConnectionInfo, mcpLoading, setMcpEnabled, skillUpdateAvailable, acknowledgeSkillUpdate }} />}
 
-      <SettingsDialog {...{ settingsOpen, setSettingsOpen, t, locale, setLocale }} />
+      <AboutDialog open={aboutOpen} onClose={() => setAboutOpen(false)} t={t} locale={locale} setLocale={setLocale} />
       <PreferencesDialog open={preferencesOpen} onClose={() => setPreferencesOpen(false)} t={t}
         defaults={elementDefaults} onChange={updateElementDefaults} />
 

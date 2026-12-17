@@ -14,11 +14,22 @@ Draw by hand or connect an AI agent through MCP—your projects stay in local fi
 - **Multiple canvases** — organize independent canvases inside one project.
 - **Portable projects** — save documents and assets together in a single `.edw` file, with debounced autosave after the first save.
 - **Local assets** — built-in icons, offline semantic icon search, image placeholders, and reusable materials.
-- **Export** — save or copy images and export multiple frames.
+- **Export** — save or copy images, export multiple frames, and export standalone offline HTML files.
 - **Optional AI assistance** — let a compatible MCP agent inspect and edit the canvas.
-- **English and Simplified Chinese UI** — switch languages in Settings.
+- **English and Simplified Chinese UI** — switch languages in About EasyDraw.
 
-No account, cloud sharing, hosted viewer, sync service, or EasyDraw backend is included.
+No account, cloud sharing, hosted viewer, in-app update service, sync service, or EasyDraw backend is included.
+
+## v0.3.12 update
+
+Includes local features from EasyDraw commit `8c0e995` (covering v0.3.9 – v0.3.12):
+
+- **Offline HTML export** — added **Export as HTML…** in the canvas main menu to export all canvases, object links, and external bitmaps as a self-contained offline HTML viewer; fixed the image export background toggle and removed dark-mode export.
+- **Recent projects on start screen** — lists recently opened projects with thumbnails and missing-file handling.
+- **MCP activity status & visuals** — added MCP `hasMore` activity tracking, AI reading/editing status pill, and canvas scan overlay.
+- **Reliability & UI cleanup** — prevents unsavable canvas elements from blocking edits/saves with one-click cleanup or undo recovery; simplified the welcome screen and moved language switching into the About dialog.
+
+Website, account, cloud sharing, hosted Viewer, in-app auto-updater, and release signing infrastructure are excluded.
 
 ## v0.3.8 update
 
@@ -123,6 +134,7 @@ packages/canvas-engine/      Canvas rendering and interaction
 packages/document-model/     Document schemas and geometry
 packages/editor-contracts/   Editor and MCP contracts
 packages/mcp-server/         Local stdio MCP sidecar
+packages/offline-viewer/     Read-only runtime for offline HTML exports
 assets/                      Branding and bundled offline icon-search model
 remix-icons/                 Built-in icon collection and its license
 skills/                      Optional agent drawing skill

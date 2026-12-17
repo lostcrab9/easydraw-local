@@ -82,8 +82,9 @@ export const CanvasOperationSchema = z.discriminatedUnion("op", [
 export type CanvasOperation = z.infer<typeof CanvasOperationSchema>;
 export const ApplyOperationsSchema = z.object({
   ...documentInput, baseRevision: finite.int().nonnegative(), requestId: id,
-  taskId: id.describe("Active begin_task ID covering this batch. Required for real edits; dryRun may omit it.").optional(),
-  label: z.string().min(1).max(160), dryRun: z.boolean().default(false),
+  label: z.string().min(1).max(160),
+  hasMore: z.boolean().describe("Whether more apply_operations write batches will follow for the current task. Pass true while more write batches remain; pass false on the final planned write batch (even if a read-only capture check follows). Ignored when dryRun is true."),
+  dryRun: z.boolean().default(false),
   coordinateSpace: z.discriminatedUnion("kind", [
     z.object({ kind: z.literal("canvas") }).strict(),
     z.object({ kind: z.literal("container"), id }).strict(),
@@ -107,8 +108,6 @@ export const TextMeasureSchema = z.object({ ...documentInput, text: z.string().m
 export const SearchAssetsSchema = z.object({ ...documentInput, sources: z.array(z.enum(["document", "builtin"])).min(1), query: z.string().max(200).default(""), category: z.enum(["icon", "placeholder", "image", "vector"]).optional(), format: z.enum(["vector", "raster"]).optional(), offset: finite.int().nonnegative().default(0), limit: finite.int().min(1).max(100).default(20) }).strict();
 export const GetAssetsSchema = z.object({ ...documentInput, assetRefs: z.array(id).min(1).max(20), content: z.boolean().default(false) }).strict();
 export const ImportAssetsSchema = z.object({ ...documentInput, requestId: id, assets: z.array(z.object({ data: z.string().min(1).max(8 * 1024 * 1024), mimeType: z.enum(["image/png", "image/jpeg", "image/webp", "image/gif", "image/svg+xml"]), fileName: z.string().min(1).max(255) }).strict()).min(1).max(10) }).strict();
-export const BeginTaskSchema = z.object({ ...documentInput, taskId: id, label: z.string().min(1).max(160), scope: CanvasScopeSchema, ttlMs: finite.int().min(1000).max(600000).default(180000) }).strict();
-export const FinishTaskSchema = z.object({ ...documentInput, taskId: id, status: z.enum(["completed", "failed", "cancelled"]), message: z.string().max(500).optional() }).strict();
 export const CaptureSchema = z.object({ ...readInput, scope: CanvasScopeSchema, scale: finite.min(0.25).max(4).default(2), background: z.string().max(512).default("transparent"), padding: finite.nonnegative().max(1000).default(0) }).strict();
 export const ExportSchema = CaptureSchema.extend({ format: z.enum(["png", "svg"]) }).strict();
 export const InspectSchema = z.object({ ...readInput, scope: CanvasScopeSchema, checks: z.array(z.enum(["overlap", "out_of_bounds", "text_overflow", "references"])).min(1), limit: finite.int().min(1).max(500).default(100) }).strict();
@@ -129,7 +128,7 @@ export const CANVAS_TOOL_SCHEMAS = {
   get_view_state: ViewSchema, set_view_state: SetViewSchema, get_outline: OutlineSchema, query_elements: QuerySchema,
   get_changes: ChangesSchema, apply_operations: ApplyOperationsSchema, measure_text: TextMeasureSchema, get_bounds: BoundsInputSchema,
   search_assets: SearchAssetsSchema, get_assets: GetAssetsSchema, import_assets: ImportAssetsSchema,
-  begin_task: BeginTaskSchema, finish_task: FinishTaskSchema, capture: CaptureSchema, inspect_geometry: InspectSchema,
+  capture: CaptureSchema, inspect_geometry: InspectSchema,
   export: ExportSchema, history: HistorySchema,
 };
 export type CanvasMethod = keyof typeof CANVAS_TOOL_SCHEMAS;

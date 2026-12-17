@@ -396,7 +396,6 @@
     "label": {
       "withBackground": "Фон",
       "onlySelected": "Только выделенное",
-      "darkMode": "Темная тема",
       "embedScene": "Встроить сцену",
       "scale": "Масштаб",
       "padding": "Отступ"
@@ -438,7 +437,7 @@
     "addedToLibrary": "Добавлено в библиотеку",
     "copyStyles": "Скопированы стили.",
     "copyToClipboard": "Скопировано в буфер обмена.",
-    "copyToClipboardAsPng": "{{exportSelection}} скопировано как PNG ({{exportColorScheme}})",
+    "copyToClipboardAsPng": "{{exportSelection}} скопировано как PNG",
     "fileSaved": "Файл сохранён.",
     "fileSavedToFilename": "Сохранено в {filename}",
     "canvas": "холст",

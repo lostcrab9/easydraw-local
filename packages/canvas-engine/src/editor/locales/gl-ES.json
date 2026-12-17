@@ -396,7 +396,6 @@
     "label": {
       "withBackground": "Fondo",
       "onlySelected": "",
-      "darkMode": "Modo escuro",
       "embedScene": "",
       "scale": "",
       "padding": ""
@@ -438,7 +437,7 @@
     "addedToLibrary": "Engadido á biblioteca",
     "copyStyles": "Estilos copiados.",
     "copyToClipboard": "Copiado ao portapapeis.",
-    "copyToClipboardAsPng": "Copiar {{exportSelection}} ao portapapeis como PNG\n({{exportColorScheme}})",
+    "copyToClipboardAsPng": "Copiar {{exportSelection}} ao portapapeis como PNG",
     "fileSaved": "Ficheiro gardado.",
     "fileSavedToFilename": "Gardado en {filename}",
     "canvas": "lenzo",

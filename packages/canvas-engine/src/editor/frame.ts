@@ -27,10 +27,10 @@ import { getElementsWithinSelection, getSelectedElements } from "./scene";
 import { getElementsInGroup, selectGroupsFromGivenElements } from "./groups";
 import type { EasyDrawElementsIncludingDeleted } from "./scene/Scene";
 import { getElementLineSegments } from "./element/bounds";
-import {
-  doLineSegmentsIntersect,
-  elementsOverlappingBBox,
-} from "../utils";
+// Direct module imports: the utils barrel also re-exports the export/clipboard helpers, which would
+// drag file-system, compression and restore code into every consumer of the render layer.
+import { doLineSegmentsIntersect } from "../utils/bbox";
+import { elementsOverlappingBBox } from "../utils/withinBounds";
 import {
   isArrowElement,
   isBoundToContainer,

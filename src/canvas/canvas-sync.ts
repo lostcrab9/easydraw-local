@@ -28,6 +28,29 @@ export const areSceneElementsCommitReady = (
     (element) => SceneElementSchema.safeParse(element).success,
   );
 
+export interface UncommittableElement {
+  id: string;
+  type: string;
+  /** Field paths and Zod issue codes only, never field values. */
+  issues: string[];
+}
+
+export const findUncommittableElements = (
+  elements: readonly SceneElement[],
+): UncommittableElement[] =>
+  elements.flatMap((element) => {
+    const result = SceneElementSchema.safeParse(element);
+    if (result.success) return [];
+    const raw = element as { id?: unknown; type?: unknown };
+    return [{
+      id: typeof raw.id === "string" ? raw.id : "",
+      type: typeof raw.type === "string" ? raw.type : "unknown",
+      issues: result.error.issues.map(
+        (issue) => `${issue.path.join(".") || "(root)"}:${issue.code}`,
+      ),
+    }];
+  });
+
 export const mergeManualCanvasElements = (
   documentElements: readonly SceneElement[],
   previousCanvasElements: readonly SceneElement[],

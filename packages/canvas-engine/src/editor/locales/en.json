@@ -423,7 +423,7 @@
     "shortcuts": "Keyboard shortcuts",
     "textFinish": "Finish editing (text editor)",
     "textNewLine": "Add new line (text editor)",
-    "title": "Help",
+    "title": "Shortcuts",
     "view": "View",
     "zoomToFit": "Zoom to fit all elements",
     "zoomToSelection": "Zoom to selection",
@@ -477,7 +477,6 @@
     "label": {
       "withBackground": "Background",
       "onlySelected": "Only selected",
-      "darkMode": "Dark mode",
       "embedScene": "Embed scene",
       "scale": "Scale",
       "padding": "Padding"
@@ -521,8 +520,8 @@
     "addedToLibrary": "Added to library",
     "copyStyles": "Styles copied",
     "copyToClipboard": "Copied to clipboard",
-    "copyToClipboardAsPng": "Copied {{exportSelection}} as PNG ({{exportColorScheme}})",
-    "copyToClipboardAsSvg": "Copied {{exportSelection}} as SVG ({{exportColorScheme}})",
+    "copyToClipboardAsPng": "Copied {{exportSelection}} as PNG",
+    "copyToClipboardAsSvg": "Copied {{exportSelection}} as SVG",
     "fileSaved": "File saved",
     "fileSavedToFilename": "Saved to {filename}",
     "canvas": "canvas",

@@ -74,7 +74,7 @@ describe("AI element display queue", () => {
     const { controller, queue, publish, create, otherCanvas } = setup();
     create(["a", "b"]);
     if (action === "finish") queue.finish();
-    if (action === "human") controller.commitProjectChange("Human edit", draft => { draft.scene.elements[0].x = 20; });
+    if (action === "human") controller.commitProjectChange("Human edit", draft => { draft.scene.elements[0] = { ...draft.scene.elements[0], x: 20 }; });
     if (action === "undo") controller.undo();
     if (action === "switch") controller.switchCanvas(otherCanvas);
     if (action === "replace") controller.replaceDocument(createInitialDocument("Replacement"));

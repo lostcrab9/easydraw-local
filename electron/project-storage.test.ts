@@ -230,3 +230,19 @@ describe("single-file project container", () => {
     await expect(call("open")).rejects.toThrow();
   });
 });
+
+describe("recent project hook", () => {
+  it("remembers projects after open and save-as, and ignores hook failures", async () => {
+    const directory = await mkdtemp(join(tmpdir(), "easydraw-storage-test-")); directories.push(directory);
+    const projectPath = join(directory, "最近.edw");
+    const onProjectOpened = vi.fn(() => { throw new Error("disk full"); });
+    const handlers = new Map<string, Function>();
+    const storage = createProjectStorage({ localeText: (s: string) => s, windowForEvent: () => null,
+      smokeProjectPath: projectPath, onProjectOpened });
+    storages.push(storage);
+    storage.register({ handle: (name: string, fn: Function) => handlers.set(name, fn) });
+    await handlers.get("easydraw:project:save-as")!(null, { document: createInitialDocument() });
+    await handlers.get("easydraw:project:open")!(null, projectPath);
+    expect(onProjectOpened.mock.calls).toEqual([[projectPath], [projectPath]]);
+  });
+});

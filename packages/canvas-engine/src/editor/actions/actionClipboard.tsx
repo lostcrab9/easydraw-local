@@ -162,9 +162,6 @@ export const actionCopyAsSvg = register({
               exportSelection: selectedElements.length
                 ? t("toast.selection")
                 : t("toast.canvas"),
-              exportColorScheme: appState.exportWithDarkMode
-                ? t("buttons.darkMode")
-                : t("buttons.lightMode"),
             }),
           },
         },
@@ -223,9 +220,6 @@ export const actionCopyAsPng = register({
               exportSelection: selectedElements.length
                 ? t("toast.selection")
                 : t("toast.canvas"),
-              exportColorScheme: appState.exportWithDarkMode
-                ? t("buttons.darkMode")
-                : t("buttons.lightMode"),
             }),
           },
         },

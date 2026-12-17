@@ -14,7 +14,7 @@ const fixture = () => {
   directories.push(root);
   put(root, "package.json", JSON.stringify({
     license: "MIT",
-    workspaces: ["canvas-engine", "document-model", "editor-contracts", "mcp-server"].map(name => `packages/${name}`),
+    workspaces: ["canvas-engine", "document-model", "editor-contracts", "mcp-server", "offline-viewer"].map(name => `packages/${name}`),
   }));
   for (const path of ["README.md", "README.zh-CN.md", "LICENSE", "THIRD_PARTY_NOTICES.md"]) put(root, path);
   return root;

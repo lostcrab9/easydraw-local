@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 const sourceRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const generated = new Set([".git", "node_modules", ".vite", "coverage", "release", "qa", "test-results", "playwright-report"]);
 const generatedDirectory = name => generated.has(name) || name === "dist" || name.startsWith("dist-");
-const localPackages = ["canvas-engine", "document-model", "editor-contracts", "mcp-server"].map(name => `packages/${name}`);
+const localPackages = ["canvas-engine", "document-model", "editor-contracts", "mcp-server", "offline-viewer"].map(name => `packages/${name}`);
 
 function publicFiles(root) {
   if (existsSync(join(root, ".git"))) {
@@ -37,8 +37,8 @@ export function checkPublicSource(root = sourceRoot) {
   const privateDirectory = /^(?:apps|infra|qa|release|screenshots|\.easydraw|\.codex|\.pi)\/|^docs\/(?:research|validation|architecture|releases)\//;
   const secret = /-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----|\bAKIA[0-9A-Z]{16}\b|\bLTAI[0-9A-Za-z]{16,}\b/;
   const personalPath = /\/Users\/(?!test(?:\/|"|')|example\/|user\/|<)[^/\s"']+\/|\/home\/(?!test\/|example\/|user\/|<)[^/\s"']+\//;
-  const cloudDependency = /@easydraw\/share-|"(?:ali-oss|fastify|better-sqlite3)"\s*:/;
-  const cloudRuntime = /云端分享|分享工作台|easydraw:share:|(?:registerShareHandlers|getShareCapability|beginSharePublish|preparePublishSnapshot)\b|VITE_APP_(?:BACKEND|LIBRARY|WS_SERVER|PORTAL|FIREBASE|MATOMO|AI_BACKEND)/;
+  const cloudDependency = /@easydraw\/share-|"(?:ali-oss|fastify|better-sqlite3|electron-updater)"\s*:/;
+  const cloudRuntime = /云端分享|分享工作台|easydraw:share:|easydraw:update:|(?:registerShareHandlers|getShareCapability|beginSharePublish|preparePublishSnapshot|createDesktopUpdates)\b|VITE_APP_(?:BACKEND|LIBRARY|WS_SERVER|PORTAL|FIREBASE|MATOMO|AI_BACKEND)/;
 
   for (const file of files) {
     if (privatePath.test(file) || privateDirectory.test(file) || file.split("/").some(generatedDirectory)) {

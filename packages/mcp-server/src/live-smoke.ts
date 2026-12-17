@@ -12,7 +12,7 @@ const transport = new StdioClientTransport({ command: process.execPath, args: ["
 const client = new Client({ name: "general-canvas-live-smoke", version: "1.0.0" });
 const text = (result: any) => result.content.find((item: any) => item.type === "text")?.text ?? "";
 const call = async (name: string, args: Record<string, unknown>) => {
-  const result = await client.callTool({ name, arguments: name === "apply_operations" ? { taskId: "live-edit", ...args } : args });
+  const result = await client.callTool({ name, arguments: name === "apply_operations" ? { hasMore: false, ...args } : args });
   if (result.isError) throw new Error(`${name}: ${text(result)}`);
   return JSON.parse(text(result));
 };
@@ -29,7 +29,6 @@ try {
   assert.ok(status?.ready, "Canvas did not become ready");
   documentId = status.documentId; canvasId = status.canvasId;
   const doc = { documentId, canvasId }, scope = { kind: "document" };
-  await call("begin_task", { ...doc, taskId: "live-edit", label: "Live verification", scope });
   const initial = await call("query_elements", { ...doc, scope, fields: ["x"], limit: 200 });
   assert.ok(initial.nextOffset === null, "Unexpectedly large isolated fixture");
   if (initial.elements.length) {
@@ -82,7 +81,6 @@ try {
   assert.equal(imageLogo.x + 16, imageBackground.x + imageBackground.width / 2);
   assert.equal(imageLogo.y + 16, imageBackground.y + imageBackground.height / 2);
   assert.deepEqual(imageLogo.groupIds, imageBackground.groupIds);
-  await call("begin_task", { ...doc, taskId: run, label: "Inspect general drawing", scope: { kind: "elements", ids: created } });
   await call("get_bounds", { ...doc, scope: { kind: "elements", ids: created }, includeStroke: true });
   const captureScope = { kind: "bounds", bounds: { x: 1500, y: 0, width: 500, height: 400 } };
   const capture = await client.callTool({ name: "capture", arguments: { ...doc, scope: captureScope, scale: 2 } });
@@ -93,7 +91,6 @@ try {
   const svg = await call("export", { ...doc, scope: captureScope, format: "svg" });
   assert.ok(Buffer.from(svg.data, "base64").toString().includes("svg"));
   await call("inspect_geometry", { ...doc, scope: { kind: "elements", ids: created }, checks: ["references", "text_overflow"] });
-  await call("finish_task", { ...doc, taskId: run, status: "completed" });
   await call("history", { ...doc, action: "undo", transactionId: write.transaction.id, baseRevision: write.revision });
   assert.equal((await call("query_elements", { ...doc, scope, ids: created })).elements.length, 0);
   await call("history", { ...doc, action: "redo", transactionId: write.transaction.id, baseRevision: write.revision + 1 });
@@ -163,15 +160,13 @@ try {
   assert.equal(movedArrows[jump].frameId, null);
   const grouped = await call("apply_operations", { ...doc, baseRevision: pageMove.revision, requestId: `${run}-group-jump`, label: "Group member with cross-page arrow", operations: [{ op: "group", ids: [button, jump] }] });
   assert.equal((await call("query_elements", { ...doc, scope, ids: [button], fields: ["frameId"] })).elements[0].frameId, pageA);
-  const pageGroup = await client.callTool({ name: "apply_operations", arguments: { taskId: "live-edit", ...doc, baseRevision: grouped.revision, requestId: `${run}-group-pages`, label: "Group pages", operations: [{ op: "group", ids: [pageA, pageB] }] } });
+  const pageGroup = await client.callTool({ name: "apply_operations", arguments: { ...doc, baseRevision: grouped.revision, requestId: `${run}-group-pages`, label: "Group pages", hasMore: false, operations: [{ op: "group", ids: [pageA, pageB] }] } });
   assert.ok(pageGroup.isError && text(pageGroup).includes("UNSUPPORTED_GROUP"), "Pages cannot be grouped");
-  process.stdout.write("General MCP live smoke passed: native free elements, atomic vector assets, dryRun, retries, tasks, PNG/SVG, history, bindings, views, automatic frame height and arrow page membership.\n");
+  process.stdout.write("General MCP live smoke passed: native free elements, atomic vector assets, dryRun, retries, PNG/SVG, history, bindings, views, automatic frame height and arrow page membership.\n");
 } finally {
   if (documentId && created.length) {
     const status = await call("get_status", {});
-    await call("begin_task", { documentId, canvasId, taskId: "live-edit", label: "Live verification", scope: { kind: "document" } });
     await call("apply_operations", { documentId, canvasId, baseRevision: status.revision, requestId: `cleanup-${Date.now()}`, label: "Remove smoke objects", operations: [{ op: "delete", ids: created, children: "delete" }] }).catch(() => undefined);
   }
-  if (documentId) await call("finish_task", { documentId, canvasId, taskId: "live-edit", status: "completed" }).catch(() => undefined);
   await client.close();
 }

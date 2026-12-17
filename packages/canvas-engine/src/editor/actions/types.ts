@@ -113,7 +113,6 @@ export type ActionName =
   | "flipHorizontal"
   | "flipVertical"
   | "viewMode"
-  | "exportWithDarkMode"
   | "toggleTheme"
   | "increaseFontSize"
   | "decreaseFontSize"

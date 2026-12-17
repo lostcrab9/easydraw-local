@@ -396,7 +396,6 @@
     "label": {
       "withBackground": "Bakgrund",
       "onlySelected": "Endast markerade",
-      "darkMode": "Mörkt läge",
       "embedScene": "Bädda in skiss",
       "scale": "Skala",
       "padding": "Utfyllnad"
@@ -438,7 +437,7 @@
     "addedToLibrary": "Tillagd i biblioteket",
     "copyStyles": "Kopierade stilar.",
     "copyToClipboard": "Kopierad till urklipp.",
-    "copyToClipboardAsPng": "Kopierade {{exportSelection}} till urklipp som PNG\n({{exportColorScheme}})",
+    "copyToClipboardAsPng": "Kopierade {{exportSelection}} till urklipp som PNG",
     "fileSaved": "Fil sparad.",
     "fileSavedToFilename": "Sparad till {filename}",
     "canvas": "canvas",

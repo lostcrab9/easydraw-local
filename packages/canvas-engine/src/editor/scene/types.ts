@@ -47,7 +47,6 @@ export type SVGRenderConfig = {
   offsetX: number;
   offsetY: number;
   isExporting: boolean;
-  exportWithDarkMode: boolean;
   renderEmbeddables: boolean;
   frameRendering: AppState["frameRendering"];
   canvasBackgroundColor: AppState["viewBackgroundColor"];

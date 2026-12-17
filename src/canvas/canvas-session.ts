@@ -3,9 +3,13 @@ import type { SceneElement } from "@easydraw/editor-contracts";
 import type { SceneController } from "../core/scene-controller";
 import {
   areSceneElementsCommitReady,
+  findUncommittableElements,
   mergeManualCanvasElements,
   sceneElementsSignature,
 } from "./canvas-sync";
+
+/** Shown wherever a command is refused because the canvas cannot be committed. */
+export const CANVAS_UNSAVABLE_MESSAGE = "画布中有无法保存的元素，可通过撤销或删除元素处理";
 
 export interface CanvasEditState {
   cursorButton?: "up" | "down";
@@ -29,6 +33,9 @@ export class CanvasSession {
   private publishing = false;
   private observedVersion: number | undefined;
   private gestureChanged = false;
+  private lastDiagnostics = "";
+  /** Validity of `pending`, decided once when it was observed. */
+  private pendingUnsavable = false;
   private write: ((elements: SceneElement[]) => void) | null = null;
 
   constructor(private controller: SceneController, private onError: (message: string) => void,
@@ -37,6 +44,8 @@ export class CanvasSession {
   get blocked() { return this.gesture || this.pending !== null; }
   get hasPendingEdit() { return this.pending !== null && !this.gesture; }
   get activeGesture() { return this.gesture; }
+  /** The working copy holds an edit that cannot be committed, so nothing after it reaches disk. */
+  get hasUnsavableEdit() { return this.pending !== null && this.pendingUnsavable; }
   get epoch() { return this.generation; }
 
   connect(write: (elements: SceneElement[]) => void) {
@@ -56,6 +65,7 @@ export class CanvasSession {
     this.documentSignature = "";
     this.observedVersion = undefined;
     this.gestureChanged = false;
+    this.lastDiagnostics = "";
   }
 
   sync = () => {
@@ -106,13 +116,24 @@ export class CanvasSession {
     // Keep even invalid edits pending so save/export cannot silently use stale data.
     this.beforeInteraction?.();
     this.pending = structuredClone(live);
-    if (areSceneElementsCommitReady(live)) {
+    this.pendingUnsavable = !areSceneElementsCommitReady(live);
+    if (!this.pendingUnsavable) {
       if (wasGesture) {
         try { this.flush(); } catch (error) { this.onError((error as Error).message); }
         return ordered;
       }
       this.timer = setTimeout(() => {
         try { this.flush(); } catch (error) { this.onError((error as Error).message); }
+      }, 280);
+    } else {
+      // Autosave only sees committed edits, so warn as soon as an unsavable edit
+      // settles rather than letting the user keep building on unsaved work.
+      // Every further edit made while it stays unsavable warns again.
+      this.timer = setTimeout(() => {
+        this.timer = null;
+        if (!this.hasUnsavableEdit) return;
+        this.reportUncommittable();
+        this.onError(CANVAS_UNSAVABLE_MESSAGE);
       }, 280);
     }
     return ordered;
@@ -123,7 +144,10 @@ export class CanvasSession {
     if (this.gesture) throw new Error("请先结束拖拽或文字编辑，再执行此操作");
     this.cancelTimer();
     if (!this.pending) return this.controller.getSnapshot().document;
-    if (!areSceneElementsCommitReady(this.pending)) throw new Error("当前画布包含尚未完成的元素，请完成编辑后重试");
+    if (!areSceneElementsCommitReady(this.pending)) {
+      this.reportUncommittable();
+      throw new Error(CANVAS_UNSAVABLE_MESSAGE);
+    }
     const live = this.pending;
     const merged = mergeManualCanvasElements(this.controller.getSnapshot().document.scene.elements, this.baseline, live);
     const result = this.controller.commitManualElements(merged);
@@ -136,6 +160,35 @@ export class CanvasSession {
     if (refresh) { this.pendingSync = true; this.sync(); }
     return document;
   };
+
+  /** Ids of pending elements that cannot be committed; empty once the canvas is valid again. */
+  unsavableElementIds(): string[] {
+    if (!this.pending) return [];
+    return findUncommittableElements(this.pending).map(element => element.id).filter(Boolean);
+  }
+
+  /**
+   * Undo escape hatch: drops an uncommittable working copy and shows the last
+   * committed document again. Returns false when there is nothing to discard.
+   */
+  discardUnsavable(): boolean {
+    if (this.gesture || !this.pending || areSceneElementsCommitReady(this.pending)) return false;
+    this.cancelTimer();
+    this.pending = null;
+    this.lastDiagnostics = "";
+    this.pendingSync = true;
+    this.sync();
+    return true;
+  }
+
+  // Element ids, types, field paths and issue codes only: no values or text content.
+  private reportUncommittable() {
+    const failures = findUncommittableElements(this.pending ?? []);
+    const diagnostics = JSON.stringify(failures);
+    if (diagnostics === this.lastDiagnostics) return;
+    this.lastDiagnostics = diagnostics;
+    console.warn("[EasyDraw] Canvas elements failed validation and were not saved", failures);
+  }
 
   private cancelTimer() {
     if (this.timer !== null) clearTimeout(this.timer);

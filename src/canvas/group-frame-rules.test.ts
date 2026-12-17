@@ -36,7 +36,7 @@ describe("page export", () => {
     const elements = scene();
     const page = elements.find((element) => element.id === "page-a") as any;
     const ids = prepareElementsForRender({ elements, exportingFrame: page,
-      frameRendering: { enabled: true, name: false, outline: false, clip: true }, exportWithDarkMode: false }).map((element) => element.id);
+      frameRendering: { enabled: true, name: false, outline: false, clip: true } }).map((element) => element.id);
     expect(ids).toEqual(expect.arrayContaining(["button", "card", "inner"]));
     expect(ids).not.toContain("jump");
   });
@@ -49,7 +49,7 @@ describe("notes in exports", () => {
     const note = createNativeElement({ id: "n", type: "note", x: 20, y: 20, width: 200, height: 120 });
     const frameRendering = { enabled: true, name: false, outline: false, clip: true };
     const ids = (frame: any, elements: EasyDrawElement[]) =>
-      prepareElementsForRender({ elements, exportingFrame: frame, frameRendering, exportWithDarkMode: false }).map((e) => e.id);
+      prepareElementsForRender({ elements, exportingFrame: frame, frameRendering }).map((e) => e.id);
     expect(ids(page, [page, note])).not.toContain("n");
     // canvas-output adopts every captured element into its own frame
     const capture = { ...page, id: "__capture_frame__" };

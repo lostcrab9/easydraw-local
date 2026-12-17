@@ -479,6 +479,17 @@ export const HelpIcon = createIcon(
   tablerIconProps,
 );
 
+// tabler: info-circle
+export const AboutIcon = createIcon(
+  <g strokeWidth="1.5">
+    <path stroke="none" d="M0 0h24v24H0z" fill="none" />
+    <circle cx="12" cy="12" r="9" />
+    <line x1="12" y1="8" x2="12.01" y2="8" />
+    <path d="M11 12h1v4h1" />
+  </g>,
+  tablerIconProps,
+);
+
 // tabler: adjustments-horizontal
 export const PreferencesIcon = createIcon(
   <g strokeWidth="1.5">

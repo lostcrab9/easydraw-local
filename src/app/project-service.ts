@@ -141,6 +141,15 @@ export class ProjectService {
     } catch (error) { this.fail("新建项目", error); }
     finally { if (operation === this.operation) this.update({ startupAction: null }); }
   }
+  async prepareExportSnapshot() {
+    if (!this.desktop || !this.state.projectPath) throw new Error("请先保存项目");
+    const scope = this.session.captureProject();
+    const document = this.canvas.flush();
+    this.cancelTimer();
+    await this.write(this.state.projectPath, document);
+    scope.assertCurrent();
+    return structuredClone(document);
+  }
   async save(forceSaveAs = false) {
     if (!this.desktop) { this.notify({ tone: "warning", text: "浏览器预览不支持本地项目保存" }); return; }
     const scope = this.session.captureProject();

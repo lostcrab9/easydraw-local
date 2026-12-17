@@ -1,6 +1,6 @@
 import { useEffect, useState, type RefObject } from "react";
 import type { EasyDrawImperativeAPI } from "@easydraw/canvas-engine/types";
-import { AiConstructionOverlay, type AiConstructionPage, type CanvasViewportTransform } from "./AiConstructionOverlay";
+import { AiActivityOverlay, type AiActivityPage, type CanvasViewportTransform } from "./AiActivityOverlay";
 import type { AppLocale } from "../core/i18n";
 
 const defaultViewport: CanvasViewportTransform = { zoom: 1, scrollX: 0, scrollY: 0, offsetLeft: 0, offsetTop: 0 };
@@ -11,7 +11,7 @@ const sameViewport = (a: CanvasViewportTransform, b: CanvasViewportTransform) =>
 export function CanvasViewportOverlay({ api, hostRef, pages, locale }: {
   api: EasyDrawImperativeAPI | null;
   hostRef: RefObject<HTMLDivElement | null>;
-  pages: AiConstructionPage[];
+  pages: AiActivityPage[];
   locale: AppLocale;
 }) {
   const [viewport, setViewport] = useState(defaultViewport);
@@ -44,7 +44,7 @@ export function CanvasViewportOverlay({ api, hostRef, pages, locale }: {
     update();
     return () => { unsubscribe(); if (frame !== null) cancelAnimationFrame(frame); };
   }, [api, hostRef]);
-  return <AiConstructionOverlay {...{ hostRef, pages, viewport, locale }} />;
+  return <AiActivityOverlay {...{ hostRef, pages, viewport, locale }} />;
 }
 
 export function CanvasZoomControl({ api, setCanvasZoom, t }: {

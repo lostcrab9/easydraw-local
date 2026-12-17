@@ -5,6 +5,7 @@ import type { Notify } from "../../app/ports";
 import type { BridgeConnectionState } from "../../core/mcp-bridge";
 import type { Dispatch, SetStateAction } from "react";
 import type { AiElementRevealQueue } from "./element-reveal-queue";
+import type { AiActivityState } from "./page-activity";
 export interface AiSessionPorts {
   desktop: NonNullable<Window["easydrawDesktop"]>;
   getApi(): EasyDrawImperativeAPI | null;
@@ -20,6 +21,8 @@ export interface AiSessionPorts {
   notify: Notify;
   preloadAssets(assets: InsertedAssetResult[]): void;
   setConnection(state: BridgeConnectionState): void;
-  setPhases: Dispatch<SetStateAction<Record<string, "active" | "leaving">>>;
+  setActivePages: Dispatch<SetStateAction<string[]>>;
+  setAiBusy?: Dispatch<SetStateAction<boolean>>;
+  setAiActivity?: Dispatch<SetStateAction<AiActivityState | null>>;
 }
 export interface EditorRequestPorts extends AiSessionPorts { controller: SceneController }

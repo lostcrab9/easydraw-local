@@ -9,9 +9,9 @@ import { probablySupportsClipboardBlob } from "../clipboard";
 import { isDarwin, isFirefox, isWindows } from "../constants";
 import { getShortcutFromShortcutName } from "../actions/shortcuts";
 
-const Section = (props: { title: string; children: React.ReactNode }) => (
+const Section = (props: { title?: string; children: React.ReactNode }) => (
   <>
-    <h3>{props.title}</h3>
+    {props.title && <h3>{props.title}</h3>}
     <div className="HelpDialog__islands-container">{props.children}</div>
   </>
 );
@@ -89,7 +89,7 @@ export const HelpDialog = ({ onClose }: { onClose?: () => void }) => {
         title={t("helpDialog.title")}
         className={"HelpDialog"}
       >
-        <Section title={t("helpDialog.shortcuts")}>
+        <Section>
           <ShortcutIsland
             className="HelpDialog__island--tools"
             caption={t("helpDialog.tools")}

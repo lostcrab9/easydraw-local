@@ -396,7 +396,6 @@
     "label": {
       "withBackground": "Fundo",
       "onlySelected": "Somente selecionados",
-      "darkMode": "Modo escuro",
       "embedScene": "Incorporar cena",
       "scale": "Escala",
       "padding": "Margem interna"
@@ -438,7 +437,7 @@
     "addedToLibrary": "Adicionado à biblioteca",
     "copyStyles": "Estilos copiados.",
     "copyToClipboard": "Copiado para área de transferência.",
-    "copyToClipboardAsPng": "{{exportSelection}} copiado para a área de transferência como PNG ({{exportColorScheme}})",
+    "copyToClipboardAsPng": "{{exportSelection}} copiado para a área de transferência como PNG",
     "fileSaved": "Arquivo salvo.",
     "fileSavedToFilename": "Salvo em {filename}",
     "canvas": "tela",

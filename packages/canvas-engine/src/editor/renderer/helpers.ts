@@ -1,8 +1,4 @@
-import type { StaticCanvasAppState, AppState } from "../types";
-
-import type { StaticCanvasRenderConfig } from "../scene/types";
-
-import { THEME, THEME_FILTER } from "../constants";
+import type { StaticCanvasAppState } from "../types";
 
 export const fillCircle = (
   context: CanvasRenderingContext2D,
@@ -32,26 +28,18 @@ export const bootstrapCanvas = ({
   scale,
   normalizedWidth,
   normalizedHeight,
-  theme,
-  isExporting,
   viewBackgroundColor,
 }: {
   canvas: HTMLCanvasElement;
   scale: number;
   normalizedWidth: number;
   normalizedHeight: number;
-  theme?: AppState["theme"];
-  isExporting?: StaticCanvasRenderConfig["isExporting"];
   viewBackgroundColor?: StaticCanvasAppState["viewBackgroundColor"];
 }): CanvasRenderingContext2D => {
   const context = canvas.getContext("2d")!;
 
   context.setTransform(1, 0, 0, 1, 0, 0);
   context.scale(scale, scale);
-
-  if (isExporting && theme === THEME.DARK) {
-    context.filter = THEME_FILTER;
-  }
 
   // Paint background
   if (typeof viewBackgroundColor === "string") {

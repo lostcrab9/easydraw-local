@@ -32,6 +32,26 @@ describe("application dependency boundaries", () => {
       }
     }
   });
+  it("keeps the offline viewer runtime on the engine render layer only", () => {
+    // Every exported HTML file carries this runtime: no React, editor UI, validation library,
+    // engine barrel entry, network/share code or desktop runtime.
+    for (const file of sources(join(root, "packages/offline-viewer/src"))) {
+      for (const dependency of imports(file)) {
+        expect(dependency, file).not.toMatch(/^(?:react|react-dom|zod|electron)(?:\/|$)|share-|^@easydraw\/canvas-engine$|^@easydraw\/document-model$/);
+        if (dependency.startsWith("@easydraw/canvas-engine/editor/components/")) {
+          expect(dependency, file).toBe("@easydraw/canvas-engine/editor/components/hyperlink/helpers");
+        }
+        if (dependency.startsWith(".")) {
+          expect(resolve(file, "..", dependency), file).toMatch(/\/packages\/offline-viewer\/src\//);
+        }
+      }
+    }
+  });
+  it("keeps the engine render layer free of the document-model validation entry", () => {
+    for (const file of sources(join(root, "packages/canvas-engine/src/editor"))) {
+      expect(imports(file), file).not.toContain("@easydraw/document-model");
+    }
+  });
   it("keeps agent-specific setup out of the active desktop MCP path", () => {
     for (const file of ["electron/main.cjs", "electron/preload.cjs", "electron/mcp-service.cjs", "electron/mcp-ipc.cjs", "src/App.tsx", "src/components/McpDialog.tsx", "src/desktop-api.d.ts"]) {
       const content = readFileSync(join(root, file), "utf8");

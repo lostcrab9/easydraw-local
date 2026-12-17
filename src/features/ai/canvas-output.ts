@@ -20,7 +20,7 @@ export async function renderCanvasScope(document: ProjectDocument, input: { scop
   // Flatten only the output copy. Document containers and their backgrounds remain intact.
   const backgrounds = selected.filter(e => e.type === "frame").map(e => createNativeElement({ id: `__background_${e.id}`, type: "rectangle", x: e.x, y: e.y, width: e.width, height: e.height, backgroundColor: e.backgroundColor, strokeWidth: 0, roundness: e.roundness, roughness: 0, frameId: frame.id }));
   const elements: EasyDrawElement[] = [...backgrounds, ...selected.filter(e => e.type !== "frame").map(e => ({ ...structuredClone(e), frameId: frame.id })), frame];
-  const appState = { exportBackground: input.background !== "transparent", viewBackgroundColor: input.background, exportWithDarkMode: false };
+  const appState = { exportBackground: input.background !== "transparent", viewBackgroundColor: input.background };
   if (input.format === "svg") {
     const svg = await exportToSvg({ elements, files, exportingFrame: frame, exportPadding: 0, appState: { ...appState, exportScale: input.scale } });
     const data = await blobToBase64(new Blob([svg.outerHTML], { type: "image/svg+xml" }));

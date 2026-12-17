@@ -7,6 +7,17 @@ import type {
 } from "./core/mcp-bridge";
 import type { AppLocale } from "./core/i18n";
 
+export interface RecentProject {
+  path: string;
+  name: string;
+  /** Parent folder for display; the home directory is shortened to ~. */
+  directory: string;
+  openedAt: string;
+  exists: boolean;
+  /** JPEG data URL of the canvas last seen in this project. */
+  thumbnail: string | null;
+}
+
 interface ProjectOpenResult {
   projectPath: string;
   document: unknown;
@@ -50,12 +61,15 @@ export interface DesktopApi {
         | "new-project"
         | "open-project"
         | "save-project"
-        | "save-project-as"
-        | "open-settings",
+        | "save-project-as",
     ) => void,
   ): () => void;
   openProject(projectPath?: string): Promise<ProjectOpenResult | null>;
   onOpenProjectFile(listener: (projectPath: string) => void): () => void;
+  listRecentProjects(): Promise<RecentProject[]>;
+  removeRecentProject(projectPath: string): Promise<void>;
+  clearRecentProjects(): Promise<void>;
+  setRecentProjectThumbnail(payload: { projectPath: string; data: string | null }): Promise<boolean>;
   saveProjectAs(payload: {
     suggestedName: string;
     sourceProjectPath: string | null;
@@ -104,6 +118,22 @@ export interface DesktopApi {
     pages: Array<{ fileName: string; data: string }>,
   ): Promise<{ directory: string; filePaths: string[] } | null>;
   copyPng(data: string): Promise<boolean>;
+  /** Writes an offline HTML export; bitmaps are copied into "<name>_files/" next to it. */
+  saveOfflineHtml(payload: {
+    suggestedName: string;
+    title: string;
+    locale: "zh-CN" | "en";
+    /** encodeOfflinePayload() output */
+    data: string;
+    projectPath: string | null;
+    bitmaps: Array<{ relativePath: string; fileName: string }>;
+  }): Promise<{
+    filePath: string;
+    bytes: number;
+    assetDirectory: string | null;
+    bitmapCount: number;
+    missingBitmaps: number;
+  } | null>;
   getMcpRuntimeStatus(): Promise<McpRuntimeStatus>;
   onMcpRuntimeStatus(
     listener: (status: McpRuntimeStatus) => void,

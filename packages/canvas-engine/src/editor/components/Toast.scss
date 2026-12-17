@@ -50,6 +50,28 @@
     white-space: pre-wrap;
   }
 
+  .Toast__action {
+    flex: 0 0 auto;
+    padding: 3px 8px;
+    border: 0;
+    border-radius: 4px;
+    background: rgb(255 255 255 / 0.18);
+    color: inherit;
+    font: inherit;
+    font-weight: 600;
+    white-space: nowrap;
+    cursor: pointer;
+
+    &:hover {
+      background: rgb(255 255 255 / 0.28);
+    }
+
+    &:focus-visible {
+      outline: 2px solid rgb(255 255 255 / 0.7);
+      outline-offset: 1px;
+    }
+  }
+
   .Toast__close {
     display: grid;
     width: 18px;

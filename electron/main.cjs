@@ -86,16 +86,23 @@ const initializeMcpService = async () => {
 const windowForEvent = (event) =>
   BrowserWindow.fromWebContents(event.sender) ?? undefined;
 
+const recentProjects = require("./recent-projects.cjs").createRecentProjects({
+  directory: app.getPath("userData"),
+  addRecentDocument: (projectPath) => app.addRecentDocument(projectPath),
+  clearRecentDocuments: () => app.clearRecentDocuments(),
+});
 const projectStorage = require("./project-storage.cjs").createProjectStorage({
-  localeText, windowForEvent, smokeProjectPath,
+  localeText, windowForEvent, smokeProjectPath, onProjectOpened: recentProjects.record,
 });
 app.once("will-quit", () => projectStorage.dispose());
 const { resolveAssetPath } = projectStorage;
 
 const registerDesktopHandlers = () => {
   projectStorage.register(ipcMain);
+  recentProjects.register(ipcMain);
   require("./asset-service.cjs").registerAssetHandlers(ipcMain, { resolveAssetPath, localeText, windowForEvent });
   require("./export-service.cjs").registerExportHandlers(ipcMain, { localeText, windowForEvent, smokeUserData });
+  require("./offline-html-service.cjs").registerOfflineHtmlHandlers(ipcMain, { localeText, windowForEvent, resolveAssetPath, smokeUserData });
   ipcMain.handle("easydraw:locale:set", async (_event, locale) => {
     currentLocale = locale === "en" ? "en" : "zh-CN";
     if (mainWindow && !mainWindow.isDestroyed()) {

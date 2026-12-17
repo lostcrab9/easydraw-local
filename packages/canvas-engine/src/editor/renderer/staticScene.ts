@@ -15,7 +15,7 @@ import {
   isTextElement,
 } from "../element/typeChecks";
 import { renderElement } from "../renderer/renderElement";
-import { createPlaceholderEmbeddableLabel } from "../element/embeddable";
+import { createPlaceholderEmbeddableLabel } from "../element/embeddablePlaceholder";
 import type { StaticCanvasAppState, Zoom } from "../types";
 import type {
   ElementsMap,
@@ -235,9 +235,12 @@ const _renderStaticScene = ({
     scale,
     normalizedWidth,
     normalizedHeight,
-    theme: appState.theme,
-    isExporting,
-    viewBackgroundColor: renderConfig.canvasBackgroundColor,
+    // Exports honour the "Background" switch, which exportToCanvas applies to
+    // appState (null = transparent). renderConfig.canvasBackgroundColor stays the
+    // real canvas colour there because shapes such as outline arrowheads fill with it.
+    viewBackgroundColor: isExporting
+      ? appState.viewBackgroundColor
+      : renderConfig.canvasBackgroundColor,
   });
 
   // Apply zoom

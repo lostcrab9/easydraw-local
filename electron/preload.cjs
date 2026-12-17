@@ -9,6 +9,10 @@ contextBridge.exposeInMainWorld("easydrawDesktop", {
     ipcRenderer.send("easydraw:project:renderer-ready");
     return () => ipcRenderer.removeListener("easydraw:project:open-file", handler);
   },
+  listRecentProjects: () => ipcRenderer.invoke("easydraw:recent:list"),
+  removeRecentProject: (projectPath) => ipcRenderer.invoke("easydraw:recent:remove", projectPath),
+  clearRecentProjects: () => ipcRenderer.invoke("easydraw:recent:clear"),
+  setRecentProjectThumbnail: (payload) => ipcRenderer.invoke("easydraw:recent:thumbnail", payload),
   saveProjectAs: (payload) =>
     ipcRenderer.invoke("easydraw:project:save-as", payload),
   saveProject: (payload) =>
@@ -37,6 +41,7 @@ contextBridge.exposeInMainWorld("easydrawDesktop", {
   savePages: (pages) =>
     ipcRenderer.invoke("easydraw:export:save-pages", pages),
   copyPng: (data) => ipcRenderer.invoke("easydraw:export:copy-png", data),
+  saveOfflineHtml: (payload) => ipcRenderer.invoke("easydraw:export:save-html", payload),
   getMcpRuntimeStatus: () =>
     ipcRenderer.invoke("easydraw:mcp:runtime-status"),
   onMcpRuntimeStatus: (listener) => {

@@ -18,7 +18,6 @@ import {
   FONT_FAMILY,
   SVG_NS,
   THEME,
-  THEME_FILTER,
   MIME_TYPES,
   EXPORT_DATA_TYPES,
 } from "../constants";
@@ -88,7 +87,6 @@ const truncateText = (element: EasyDrawTextElement, maxWidth: number) => {
  */
 const addFrameLabelsAsTextElements = (
   elements: readonly NonDeletedEasyDrawElement[],
-  opts: Pick<AppState, "exportWithDarkMode">,
 ) => {
   const nextElements: NonDeletedEasyDrawElement[] = [];
   for (const element of elements) {
@@ -100,9 +98,7 @@ const addFrameLabelsAsTextElements = (
         fontSize: FRAME_STYLE.nameFontSize,
         lineHeight:
           FRAME_STYLE.nameLineHeight as EasyDrawTextElement["lineHeight"],
-        strokeColor: opts.exportWithDarkMode
-          ? FRAME_STYLE.nameColorDarkTheme
-          : FRAME_STYLE.nameColorLightTheme,
+        strokeColor: FRAME_STYLE.nameColorLightTheme,
         text: getFrameLikeTitle(element),
       });
       textElement.y -= textElement.height;
@@ -134,12 +130,10 @@ export const prepareElementsForRender = ({
   elements,
   exportingFrame,
   frameRendering,
-  exportWithDarkMode,
 }: {
   elements: readonly EasyDrawElement[];
   exportingFrame: EasyDrawFrameLikeElement | null | undefined;
   frameRendering: AppState["frameRendering"];
-  exportWithDarkMode: AppState["exportWithDarkMode"];
 }) => {
   let nextElements: readonly EasyDrawElement[];
 
@@ -164,9 +158,7 @@ export const prepareElementsForRender = ({
       },
     );
   } else if (frameRendering.enabled && frameRendering.name) {
-    nextElements = addFrameLabelsAsTextElements(elements, {
-      exportWithDarkMode,
-    });
+    nextElements = addFrameLabelsAsTextElements(elements);
   } else {
     nextElements = elements;
   }
@@ -218,7 +210,6 @@ export const exportToCanvas = async (
   const elementsForRender = prepareElementsForRender({
     elements,
     exportingFrame,
-    exportWithDarkMode: appState.exportWithDarkMode,
     frameRendering,
   });
 
@@ -262,7 +253,7 @@ export const exportToCanvas = async (
       scrollY: -minY + exportPadding,
       zoom: defaultAppState.zoom,
       shouldCacheIgnoreZoom: false,
-      theme: appState.exportWithDarkMode ? THEME.DARK : THEME.LIGHT,
+      theme: THEME.LIGHT,
     },
     renderConfig: {
       canvasBackgroundColor: viewBackgroundColor,
@@ -293,7 +284,6 @@ export const exportToSvg = async (
     exportPadding?: number;
     exportScale?: number;
     viewBackgroundColor: string;
-    exportWithDarkMode?: boolean;
     exportEmbedScene?: boolean;
     frameRendering?: AppState["frameRendering"];
   },
@@ -315,7 +305,6 @@ export const exportToSvg = async (
 
   let {
     exportPadding = DEFAULT_EXPORT_PADDING,
-    exportWithDarkMode = false,
     viewBackgroundColor,
     exportScale = 1,
     exportEmbedScene,
@@ -326,7 +315,6 @@ export const exportToSvg = async (
   const elementsForRender = prepareElementsForRender({
     elements,
     exportingFrame,
-    exportWithDarkMode,
     frameRendering,
   });
 
@@ -353,9 +341,6 @@ export const exportToSvg = async (
   svgRoot.setAttribute("viewBox", `0 0 ${width} ${height}`);
   svgRoot.setAttribute("width", `${width * exportScale}`);
   svgRoot.setAttribute("height", `${height * exportScale}`);
-  if (exportWithDarkMode) {
-    svgRoot.setAttribute("filter", THEME_FILTER);
-  }
 
   const defsElement = svgRoot.ownerDocument.createElementNS(SVG_NS, "defs");
 
@@ -482,7 +467,6 @@ export const exportToSvg = async (
       offsetX,
       offsetY,
       isExporting: true,
-      exportWithDarkMode,
       renderEmbeddables,
       frameRendering,
       canvasBackgroundColor: viewBackgroundColor,

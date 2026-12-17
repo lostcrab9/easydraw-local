@@ -4,12 +4,25 @@ import { subsetWoff2GlyphsByCodepoints } from "../subset/subset-main";
 
 type DataURL = string;
 
+/** A font face that can be embedded into a standalone document without losing its matching descriptors. */
+export interface EmbeddableFontFace {
+  family: string;
+  /** `data:font/woff2;base64,...` */
+  src: DataURL;
+  unicodeRange: string;
+  weight: string;
+  style: string;
+}
+
 export class EasyDrawFontFace {
   public readonly urls: URL[] | DataURL[];
   public readonly fontFace: FontFace;
+  /** Family name exactly as registered (FontFace#family may come back quoted). */
+  public readonly family: string;
 
 
   constructor(family: string, uri: string, descriptors?: FontFaceDescriptors) {
+    this.family = family;
     this.urls = EasyDrawFontFace.createUrls(uri);
 
     const sources = this.urls
@@ -43,6 +56,37 @@ export class EasyDrawFontFace {
       (content) =>
         `@font-face { font-family: ${this.fontFace.family}; src: url(${content}); }`,
     );
+  }
+
+  /**
+   * Subsetted woff2 for the characters within this face's unicode range, keeping the descriptors the
+   * browser needs to pick the same face as the editor. Falls back to the whole face if subsetting fails.
+   *
+   * Retrieves `undefined` when no character falls into the range (or the face is a local font).
+   */
+  public async toEmbeddable(
+    characters: string,
+  ): Promise<EmbeddableFontFace | undefined> {
+    if (!this.urls.length || !this.getUnicodeRangeRegex().test(characters)) {
+      return;
+    }
+    const codepoints = Array.from(characters).map((char) => char.codePointAt(0)!);
+    let src = await this.getContent(codepoints);
+    if (!src.startsWith("data:")) {
+      const bytes = new Uint8Array(await this.fetchFont(this.urls[this.urls.length - 1]));
+      let binary = "";
+      for (let i = 0; i < bytes.length; i += 0x8000) {
+        binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+      }
+      src = `data:font/woff2;base64,${btoa(binary)}`;
+    }
+    return {
+      family: this.family,
+      src,
+      unicodeRange: this.fontFace.unicodeRange,
+      weight: this.fontFace.weight,
+      style: this.fontFace.style,
+    };
   }
 
   /**

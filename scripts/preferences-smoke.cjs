@@ -47,7 +47,7 @@ app.whenReady().then(async () => {
     });
     const call = (method, params) => new Promise((resolve, reject) => {
       const id = String(++sequence); waiting.set(id, { resolve, reject });
-      socket.send(JSON.stringify({ type: "request", id, method, params: method === "apply_operations" ? { taskId: "prefs", ...params } : params }));
+      socket.send(JSON.stringify({ type: "request", id, method, params: method === "apply_operations" ? { hasMore: false, ...params } : params }));
     });
 
     const status = await call("get_status", {});
@@ -55,10 +55,8 @@ app.whenReady().then(async () => {
     const scope = { kind: "document" };
     const initial = await call("query_elements", { ...doc, scope, limit: 200 });
     if (initial.elements.length) {
-      await call("begin_task", { ...doc, taskId: "prefs", label: "Clear", scope });
       await call("apply_operations", { ...doc, baseRevision: status.revision, requestId: "clear", label: "Clear test fixture",
         operations: [{ op: "delete", ids: initial.elements.map((e) => e.id), children: "delete" }] });
-      await call("finish_task", { ...doc, taskId: "prefs", status: "completed" });
     }
     await call("set_view_state", { ...doc, scrollX: 0, scrollY: 0, zoom: 1, selection: [] });
     await delay(300);

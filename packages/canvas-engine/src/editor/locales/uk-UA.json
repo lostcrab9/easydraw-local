@@ -396,7 +396,6 @@
     "label": {
       "withBackground": "Тло",
       "onlySelected": "Тільки вибране",
-      "darkMode": "Темний режим",
       "embedScene": "Вбудована сцена",
       "scale": "Масштабування",
       "padding": "Відступ"
@@ -438,7 +437,7 @@
     "addedToLibrary": "Додано до бібліотеки",
     "copyStyles": "Скопійовані стилі.",
     "copyToClipboard": "Скопіювати до буферу обміну.",
-    "copyToClipboardAsPng": "Скопійовано {{exportSelection}} до буфера обміну як PNG\n({{exportColorScheme}})",
+    "copyToClipboardAsPng": "Скопійовано {{exportSelection}} до буфера обміну як PNG",
     "fileSaved": "Файл збережено.",
     "fileSavedToFilename": "Збережено в {filename}",
     "canvas": "полотно",

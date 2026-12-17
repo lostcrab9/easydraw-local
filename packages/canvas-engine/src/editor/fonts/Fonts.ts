@@ -7,13 +7,14 @@ import {
 } from "../constants";
 import { isTextElement } from "../element";
 import { isNoteElement } from "../element/typeChecks";
-import { getNotePlainText } from "@easydraw/document-model";
+import { getNotePlainText } from "@easydraw/document-model/note";
 import { getContainerElement } from "../element/textElement";
 import { containsCJK } from "../element/textWrapping";
 import { ShapeCache } from "../scene/ShapeCache";
 import { getFontString, PromisePool, promiseTry } from "../utils";
-import { EasyDrawFontFace } from "./EasyDrawFontFace";
+import { EasyDrawFontFace, type EmbeddableFontFace } from "./EasyDrawFontFace";
 
+import { AssistantFontFaces } from "./Assistant";
 import { CascadiaFontFaces } from "./Cascadia";
 import { ComicShannsFontFaces } from "./ComicShanns";
 import { EmojiFontFaces } from "./Emoji";
@@ -169,6 +170,74 @@ export class Fonts {
   public static async generateFontFaceDeclarations(
     elements: readonly EasyDrawElement[],
   ) {
+    const { families, charsPerFamily } = Fonts.getEmbeddingPlan(elements);
+
+    // don't trigger hundreds of concurrent requests (each performing fetch, creating a worker, etc.),
+    // instead go three requests at a time, in a controlled manner, without completely blocking the main thread
+    // and avoiding potential issues such as rate limits
+    const iterator = Fonts.fontFacesStylesGenerator(families, charsPerFamily);
+    const concurrency = 3;
+    const fontFaces = await new PromisePool(iterator, concurrency).all();
+
+    // dedup just in case (i.e. could be the same font faces with 0 glyphs)
+    return Array.from(new Set(fontFaces));
+  }
+
+  /**
+   * Subsetted font faces for the given elements, with their unicode-range / weight descriptors kept,
+   * so a standalone viewer resolves glyphs to the same faces as the editor. Local fonts are skipped.
+   */
+  public static async getEmbeddableFontFaces(
+    elements: readonly EasyDrawElement[],
+  ): Promise<EmbeddableFontFace[]> {
+    const { families, charsPerFamily } = Fonts.getEmbeddingPlan(elements);
+    const jobs: Array<() => Promise<EmbeddableFontFace | undefined>> = [];
+    for (const family of families) {
+      const { fontFaces, metadata } = Fonts.registered.get(family) ?? {};
+      if (!Array.isArray(fontFaces) || metadata?.local) {
+        continue;
+      }
+      const characters = Fonts.getCharacters(charsPerFamily, family);
+      for (const fontFace of fontFaces) {
+        jobs.push(() => fontFace.toEmbeddable(characters));
+      }
+    }
+    return Fonts.runEmbeddingJobs(jobs);
+  }
+
+  /**
+   * Subsetted UI font (Assistant) for text the editor renders as DOM, such as page names.
+   */
+  public static async getEmbeddableUiFontFaces(
+    text: string,
+  ): Promise<EmbeddableFontFace[]> {
+    const faces = AssistantFontFaces.map(
+      ({ uri, descriptors }) => new EasyDrawFontFace("Assistant", uri, descriptors),
+    );
+    return Fonts.runEmbeddingJobs(faces.map((face) => () => face.toEmbeddable(text)));
+  }
+
+  private static async runEmbeddingJobs(
+    jobs: Array<() => Promise<EmbeddableFontFace | undefined>>,
+  ) {
+    const results: Array<EmbeddableFontFace | undefined> = new Array(jobs.length);
+    const iterator = (function* () {
+      for (const [index, job] of jobs.entries()) {
+        yield promiseTry(async () => {
+          results[index] = await job();
+        });
+      }
+    })();
+    // same controlled concurrency as the SVG export (fetch + worker per face)
+    await new PromisePool(iterator, 3).all();
+    return results.filter((face): face is EmbeddableFontFace => Boolean(face));
+  }
+
+  /**
+   * Families to embed (fallbacks first) and the characters used per family, including the
+   * hand-drawn CJK fallback which receives all characters of the family that needs it.
+   */
+  private static getEmbeddingPlan(elements: readonly EasyDrawElement[]) {
     const families = Fonts.getUniqueFamilies(elements);
     const charsPerFamily = Fonts.getCharsPerFamily(elements);
 
@@ -192,15 +261,7 @@ export class Fonts {
       }
     }
 
-    // don't trigger hundreds of concurrent requests (each performing fetch, creating a worker, etc.),
-    // instead go three requests at a time, in a controlled manner, without completely blocking the main thread
-    // and avoiding potential issues such as rate limits
-    const iterator = Fonts.fontFacesStylesGenerator(families, charsPerFamily);
-    const concurrency = 3;
-    const fontFaces = await new PromisePool(iterator, concurrency).all();
-
-    // dedup just in case (i.e. could be the same font faces with 0 glyphs)
-    return Array.from(new Set(fontFaces));
+    return { families, charsPerFamily };
   }
 
   private static async loadFontFaces(

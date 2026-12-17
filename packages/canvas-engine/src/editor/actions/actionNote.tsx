@@ -1,4 +1,4 @@
-import { NOTE_COLORS } from "@easydraw/document-model";
+import { NOTE_COLORS } from "@easydraw/document-model/note";
 import { register } from "./register";
 import { changeProperty, getFormValue } from "./actionProperties";
 import { CaptureUpdateAction } from "../store";

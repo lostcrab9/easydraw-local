@@ -57,7 +57,7 @@ for (const block of result.content ?? []) {
 
 Await canvas switches and revision-dependent writes sequentially; use each successful write's returned revision for the next batch. A codemode script failure does not undo earlier tool calls, and MCP `isError` results can resolve without throwing. Check each result before continuing.
 
-If EasyDraw is unavailable, ask the user to enable Allow MCP access in the AI dialog, follow its setup guide, and reload the MCP client or start a new session. An extension such as `pi-mcp-adapter` that owns `/mcp` overrides Pi's built-in session support; a successful shell `pi mcp list` alone does not prove that the active session uses it.
+If the server is unavailable, ask the user to use EasyDraw's Add/Update Pi action and run `/reload` or start a new Pi session. An extension such as `pi-mcp-adapter` that owns `/mcp` overrides Pi's built-in session support; a successful shell `pi mcp list` alone does not prove that the active session uses it.
 
 ## Find space for a new screen
 
@@ -89,44 +89,18 @@ Then use `query_elements` for existing frame summaries, rather than expanding th
 
 Replace both example revisions with the current snapshot revision. Frame queries always include `id` and `type`. Follow their `nextOffset` only when more frame summaries are relevant, preserving that revision. If a snapshot expires, refresh before deciding placement. To add a screen on the right, use `x = bounds.x + bounds.width + gap` with a reasonable gap; empty-canvas placement needs no content reads. A frame-only query is insufficient for collision avoidance because free elements can extend beyond frames. Fetch child details only when modifying or explicitly reviewing those contents.
 
-## Edit task lifecycle
-
-Every real `apply_operations` requires an active taskId. Begin before creating or modifying content, retain it through capture/verification/corrections, then finish. Task scope is a presentation/workflow boundary, not a document lock. Container scope covers the page and its members; elements scope covers the selected free elements and the pages of selected page members. Include both pages when reparenting. Bounds scopes also cover intersecting pages and follow those pages after creation/growth; bounds use canvas coordinates. A new page can therefore start with its planned bounds before any element exists. Document scope covers the current canvas.
-
-```js
-const doc = { documentId: status.documentId, canvasId: status.canvasId };
-const taskId = "home-edit-1";
-const task = await tools.mcp__easydraw__begin_task({
-  ...doc, taskId, label: "Edit Home",
-  scope: { kind: "container", id: "<actual-frame-id>" }, ttlMs: 600000
-});
-// For a new screen replace scope with its planned canvas bounds:
-// { kind: "bounds", bounds: { x: 0, y: 0, width: 390, height: 844 } }
-// Check task.isError before sending any editing batches.
-```
-
-Pass taskId alongside requestId on all batches below. A task does not change revision. Default TTL is 3 minutes; ttlMs may be 1 second to 10 minutes. Successful batches renew the TTL. Repeat begin_task with the same taskId, label and scope during longer pauses; it renews without another notice. After finishing verification:
-
-```js
-const finished = await tools.mcp__easydraw__finish_task({
-  ...doc, taskId, status: "completed"
-});
-// presentationPending=true means remaining elements are still appearing;
-// the application removes the mask when this task's display queue drains.
-```
-
-On TASK_REQUIRED or TASK_NOT_ACTIVE, begin/renew the intended task and retry the rejected edit with taskId. On TASK_SCOPE_MISMATCH, begin a new task covering all reported targets and resend with the new taskId; finish the abandoned task as cancelled. TASK_FINISHING requires a new task. Changing parameters requires a new requestId. Successful retries replay even after task completion; do not replay a successful region with changed parameters. dryRun may omit taskId and never starts/renews a task. Switching canvas/project clears tasks, so begin again on the new canvas. Capture/export flush pending display elements but do not finish an active editing task or include its overlay.
-
 ## Create a screen
+
+`apply_operations` requires `baseRevision`, a unique `requestId`, a concise `label`, and `hasMore` (`true` while more write batches remain; `false` on the final planned write batch, even if a read-only `capture` check follows). The app keeps a non-blocking outer aura on affected pages and animates the top-right AI status dot from the first `hasMore: true` until `hasMore: false` finishes revealing (with a 3-minute safety timeout if no new `true` arrives). Changing parameters requires a new `requestId`; successful retries replay idempotently without changing presentation. `dryRun` validates and previews without changing the document or activity indicators.
 
 ```json
 {
   "documentId": "<get_status.documentId>",
   "canvasId": "<canvasId>",
   "baseRevision": 0,
-  "taskId": "home-edit-1",
   "requestId": "screen-1",
   "label": "Create screen",
+  "hasMore": true,
   "operations": [{ "op": "create", "ref": "screen", "element": {
     "type": "frame", "name": "Home", "x": 0, "y": 0,
     "width": 390, "height": 844, "backgroundColor": "#ffffff"
@@ -147,9 +121,9 @@ Every `apply_operations` batch automatically extends affected frames down to the
   "documentId": "<document-id>",
   "canvasId": "<canvasId>",
   "baseRevision": 1,
-  "taskId": "home-edit-1",
   "requestId": "home-action-1",
   "label": "Create primary action",
+  "hasMore": true,
   "coordinateSpace": { "kind": "container", "id": "<frame-id>" },
   "operations": [
     { "op": "create", "ref": "surface", "element": {
@@ -202,9 +176,9 @@ Use this fixed asset directly, with no search, preview or vector selection. In o
   "documentId": "<document-id>",
   "canvasId": "<canvasId>",
   "baseRevision": 2,
-  "taskId": "home-edit-1",
   "requestId": "product-image-1",
   "label": "Create image region",
+  "hasMore": false,
   "coordinateSpace": { "kind": "container", "id": "<frame-id>" },
   "operations": [
     { "op": "create", "ref": "image-background", "element": {

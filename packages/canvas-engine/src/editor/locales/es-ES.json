@@ -396,7 +396,6 @@
     "label": {
       "withBackground": "Fondo",
       "onlySelected": "Sólo seleccionados",
-      "darkMode": "Modo oscuro",
       "embedScene": "Incrustar escena",
       "scale": "Escalar",
       "padding": "Espaciado"
@@ -438,7 +437,7 @@
     "addedToLibrary": "Añadido a la biblioteca",
     "copyStyles": "Estilos copiados.",
     "copyToClipboard": "Copiado en el portapapeles.",
-    "copyToClipboardAsPng": "Copiado {{exportSelection}} al portapapeles como PNG\n({{exportColorScheme}})",
+    "copyToClipboardAsPng": "Copiado {{exportSelection}} al portapapeles como PNG",
     "fileSaved": "Archivo guardado.",
     "fileSavedToFilename": "Guardado en {filename}",
     "canvas": "lienzo",

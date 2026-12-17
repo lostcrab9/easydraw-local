@@ -396,7 +396,6 @@
     "label": {
       "withBackground": "Latar",
       "onlySelected": "Hanya yang dipilih",
-      "darkMode": "Mode gelap",
       "embedScene": "Sematkan pemandangan",
       "scale": "Skala",
       "padding": "Lapisan"
@@ -438,7 +437,7 @@
     "addedToLibrary": "Tambahkan ke pustaka",
     "copyStyles": "Gaya tersalin.",
     "copyToClipboard": "Tersalin ke papan klip.",
-    "copyToClipboardAsPng": "Tersalin {{exportSelection}} ke clipboard sebagai PNG\n({{exportColorScheme}})",
+    "copyToClipboardAsPng": "Tersalin {{exportSelection}} ke clipboard sebagai PNG",
     "fileSaved": "File tersimpan.",
     "fileSavedToFilename": "Disimpan ke {filename}",
     "canvas": "kanvas",

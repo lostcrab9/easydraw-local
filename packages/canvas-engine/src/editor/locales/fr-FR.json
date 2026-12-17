@@ -396,7 +396,6 @@
     "label": {
       "withBackground": "Fond",
       "onlySelected": "Uniquement la sélection",
-      "darkMode": "Mode sombre",
       "embedScene": "Intégrer la scène",
       "scale": "Échelle",
       "padding": "Marge interne"
@@ -438,7 +437,7 @@
     "addedToLibrary": "Ajouté à la bibliothèque",
     "copyStyles": "Styles copiés.",
     "copyToClipboard": "Copié dans le presse-papier.",
-    "copyToClipboardAsPng": "{{exportSelection}} copié dans le presse-papier en PNG\n({{exportColorScheme}})",
+    "copyToClipboardAsPng": "{{exportSelection}} copié dans le presse-papier en PNG",
     "fileSaved": "Fichier enregistré.",
     "fileSavedToFilename": "Enregistré sous {filename}",
     "canvas": "canevas",

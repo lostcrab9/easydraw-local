@@ -8,142 +8,200 @@ vi.mock("./canvas-runtime", () => ({
   renderedBounds: (elements: Array<{ id: string; x: number; y: number; width: number; height: number }>) => elements.map(e => ({ id: e.id, x: e.x, y: e.y, width: e.width, height: e.height })),
 }));
 import { createEditorRequestHandler } from "./editor-requests";
+import { AI_ACTIVITY_TIMEOUT_MS, AI_READ_ACTIVITY_TIMEOUT_MS } from "./page-activity";
 import { layoutCanvasText, reconcileCanvasBindings } from "./canvas-runtime";
 import { createInitialDocument } from "../../core/protocol";
 import { SceneController } from "../../core/scene-controller";
 import type { EditorRequestPorts } from "./request-ports";
 const svg = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M0 0 L24 24" stroke="black"/></svg>').toString("base64");
-function setup(withTask = true) {
+function setup() {
   const document = createInitialDocument(); document.scene.elements = []; document.focusedPageElementId = null;
   const controller = new SceneController(document);
   const inserted = { asset: { id: "svg-asset", kind: "svg", fileName: "icon.svg", relativePath: "assets/icon.svg", mimeType: "image/svg+xml", width: 24, height: 24, size: 100, sha256: "0".repeat(64), createdAt: "" }, data: svg, copied: true };
   const desktop = { resolveIconDescriptions: vi.fn(async ({ descriptions }: { descriptions: string[] }) => descriptions.map(description => ({ description, id: "search-line", name: "search", assetRef: "builtin:icon:search-line" }))), listIconLibrary: vi.fn(async () => ({ icons: [{ id: "search-line", name: "search", group: "system", tags: ["find"], width: 24, height: 24 }], license: "Apache-2.0" })), readIconLibraryIcon: vi.fn(async () => ({ data: svg, mimeType: "image/svg+xml" })),
     readImagePlaceholder: vi.fn(async () => ({ data: svg, mimeType: "image/svg+xml" })), insertIconLibraryIcon: vi.fn(async () => inserted), insertImagePlaceholder: vi.fn(async () => inserted), importClipboardAsset: vi.fn(async () => inserted), readAsset: vi.fn(async () => ({ data: svg })) };
-  const ports = { controller, desktop, getApi: () => null, flush: vi.fn(), getProjectPath: () => null, isReady: () => true, getSelection: () => [], setSelection: vi.fn(), notify: vi.fn(), preloadAssets: vi.fn(), setPhases: vi.fn() } as unknown as EditorRequestPorts;
+  const ports = { controller, desktop, getApi: () => null, flush: vi.fn(), getProjectPath: () => null, isReady: () => true, getSelection: () => [], setSelection: vi.fn(), notify: vi.fn(), preloadAssets: vi.fn(), setActivePages: vi.fn(), setAiBusy: vi.fn(), setAiActivity: vi.fn() } as unknown as EditorRequestPorts;
   const handle = createEditorRequestHandler(ports);
-  if (withTask) void handle("begin_task", { documentId: document.projectId, canvasId: document.activeCanvasId, taskId: "fixture-task", label: "Generic drawing", scope: { kind: "document" }, ttlMs: 600000 });
   handles.push(handle);
-  const base = { documentId: document.projectId, canvasId: document.activeCanvasId!, taskId: "fixture-task", baseRevision: 0, requestId: "write-1", label: "Generic drawing" };
+  const base = { documentId: document.projectId, canvasId: document.activeCanvasId!, baseRevision: 0, requestId: "write-1", label: "Generic drawing", hasMore: false };
   return { controller, desktop, ports, handle, base };
 }
 const handles: Array<ReturnType<typeof createEditorRequestHandler>> = [];
 afterEach(() => { handles.splice(0).forEach(h => h.dispose()); vi.useRealTimers(); });
 const shape = { op: "create", element: { id: "free", type: "rectangle", x: -50, y: -50, width: 30, height: 30 } };
-describe("required editing tasks", () => {
-  it("rejects missing or inactive tasks before assets and lets a rejected request recover", async () => {
-    const { handle, base, controller, desktop } = setup(false);
-    const input = { ...base, taskId: undefined, operations: [{ ...shape, iconDescription: "search icon" }] };
-    await expect(handle("apply_operations", input)).rejects.toMatchObject({ code: "TASK_REQUIRED" });
-    await expect(handle("apply_operations", { ...input, taskId: "missing" })).rejects.toMatchObject({ code: "TASK_NOT_ACTIVE" });
-    expect(desktop.resolveIconDescriptions).not.toHaveBeenCalled();
-    expect(controller.getSnapshot().document.revision).toBe(0);
-    await handle("apply_operations", { ...input, requestId: "preview", dryRun: true });
-    expect((await handle("get_status", {}) as any).tasks).toEqual([]);
-    await handle("begin_task", { documentId: base.documentId, canvasId: base.canvasId, taskId: base.taskId, label: "Edit", scope: { kind: "document" } });
-    const result = await handle("apply_operations", { ...input, taskId: base.taskId });
-    await handle("finish_task", { documentId: base.documentId, canvasId: base.canvasId, taskId: base.taskId, status: "completed" });
-    expect(await handle("apply_operations", { ...input, taskId: base.taskId })).toEqual(result);
-    await expect(handle("apply_operations", { ...base, baseRevision: 1, requestId: "after-end", operations: [shape] })).rejects.toMatchObject({ code: "TASK_NOT_ACTIVE" });
-    expect(desktop.insertIconLibraryIcon).toHaveBeenCalledTimes(1);
+describe("AI activity driven by apply_operations.hasMore", () => {
+  it("starts on hasMore=true, renews 3-minute timeout on new true, stops on false, and ignores dryRun/replays/reads", async () => {
+    vi.useFakeTimers();
+    const { handle, base, ports, controller } = setup();
+    await handle("apply_operations", { ...base, requestId: "preview", dryRun: true, hasMore: true, operations: [
+      { op: "create", element: { id: "page", type: "frame", x: 0, y: 0, width: 390, height: 100 } },
+    ] });
+    expect(ports.setActivePages).not.toHaveBeenCalled();
+    expect(ports.setAiBusy).not.toHaveBeenCalled();
+
+    const first = { ...base, label: "Create home", hasMore: true, operations: [
+      { op: "create", element: { id: "page", type: "frame", x: 0, y: 0, width: 390, height: 100 } },
+    ] };
+    const firstResult = await handle("apply_operations", first);
+    expect(ports.setActivePages).toHaveBeenLastCalledWith(["page"]);
+    expect(ports.setAiBusy).toHaveBeenLastCalledWith(true);
+
+    // Advance 2 minutes and send another hasMore=true: renews the 3-minute timer.
+    await vi.advanceTimersByTimeAsync(120_000);
+    await handle("apply_operations", { ...base, baseRevision: 1, requestId: "write-2", hasMore: true, operations: [
+      { op: "create", element: { id: "content", type: "rectangle", frameId: "page", x: 20, y: 400, width: 100, height: 40 } },
+    ] });
+    // Pure reads do not renew or turn off the indicator.
+    await vi.advanceTimersByTimeAsync(120_000);
+    await handle("query_elements", { documentId: base.documentId, canvasId: base.canvasId, scope: { kind: "container", id: "page" } });
+    expect(ports.setActivePages).toHaveBeenLastCalledWith(["page"]);
+    expect(ports.setAiBusy).toHaveBeenLastCalledWith(true);
+
+    // 1 more minute (3 minutes since the last hasMore=true) auto-clears the indicator.
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(ports.setActivePages).toHaveBeenLastCalledWith([]);
+    expect(ports.setAiBusy).toHaveBeenLastCalledWith(false);
+
+    // Idempotent replay of an earlier hasMore=true request does not re-trigger activity.
+    expect(await handle("apply_operations", first)).toEqual(firstResult);
+    expect(ports.setActivePages).toHaveBeenLastCalledWith([]);
+    expect(ports.setAiBusy).toHaveBeenLastCalledWith(false);
+
+    // Start again with hasMore=true, then end immediately with hasMore=false.
+    await handle("apply_operations", { ...base, baseRevision: 2, requestId: "write-3", hasMore: true, operations: [
+      { op: "update", id: "content", patch: { x: 30 } },
+    ] });
+    expect(ports.setActivePages).toHaveBeenLastCalledWith(["page"]);
+    expect(ports.setAiBusy).toHaveBeenLastCalledWith(true);
+    await handle("apply_operations", { ...base, baseRevision: 3, requestId: "write-4", hasMore: false, operations: [
+      { op: "update", id: "content", patch: { x: 40 } },
+    ] });
+    expect(ports.setActivePages).toHaveBeenLastCalledWith([]);
+    expect(ports.setAiBusy).toHaveBeenLastCalledWith(false);
+    expect(controller.getSnapshot().document.scene.elements.find(e => e.id === "page")?.height).toBe(440);
   });
 
-  it("checks real targets, reorder and both reparent memberships before persisting icons", async () => {
-    const { handle, base, controller, desktop } = setup();
-    await handle("apply_operations", { ...base, operations: [
+  it("tracks free-canvas hasMore=true via global busy indicator and expires after 3 minutes", async () => {
+    vi.useFakeTimers();
+    const { handle, base, ports } = setup();
+    await handle("apply_operations", { ...base, hasMore: true, operations: [shape] });
+    expect(ports.setActivePages).toHaveBeenLastCalledWith([]);
+    expect(ports.setAiBusy).toHaveBeenLastCalledWith(true);
+    await vi.advanceTimersByTimeAsync(AI_ACTIVITY_TIMEOUT_MS);
+    expect(ports.setAiBusy).toHaveBeenLastCalledWith(false);
+  });
+
+  it("highlights both pages on reparent and ignores passively maintained connectors on unrelated pages", async () => {
+    vi.useFakeTimers();
+    const { handle, base, ports } = setup();
+    await handle("apply_operations", { ...base, hasMore: false, operations: [
       { op: "create", element: { id: "a", type: "frame", x: 0, y: 0, width: 100, height: 100 } },
       { op: "create", element: { id: "b", type: "frame", x: 200, y: 0, width: 100, height: 100 } },
       { ...shape, element: { ...shape.element, x: 10, y: 10, frameId: "a" } },
-      { ...shape, element: { ...shape.element, id: "other", x: 210, y: 10, frameId: "b" } },
     ] });
-    await handle("finish_task", { documentId: base.documentId, canvasId: base.canvasId, taskId: base.taskId, status: "completed" });
-    await handle("begin_task", { documentId: base.documentId, canvasId: base.canvasId, taskId: "page-a", label: "Edit A", scope: { kind: "container", id: "a" } });
-    for (const operations of [
-      [{ op: "update", id: "other", patch: {}, iconDescription: "search icon" }],
-      [{ op: "reorder", ids: ["other"], position: "front" }],
-      [{ op: "reparent", ids: ["free"], frameId: "b" }],
-      [{ op: "delete", ids: ["b"], children: "delete" }],
-    ]) await expect(handle("apply_operations", { ...base, taskId: "page-a", baseRevision: 1, requestId: "outside", operations })).rejects.toMatchObject({ code: "TASK_SCOPE_MISMATCH" });
-    expect(desktop.resolveIconDescriptions).not.toHaveBeenCalled();
-    expect(controller.getSnapshot().document.revision).toBe(1);
-    await handle("begin_task", { documentId: base.documentId, canvasId: base.canvasId, taskId: "member", label: "Edit member", scope: { kind: "elements", ids: ["free"] } });
-    await expect(handle("apply_operations", { ...base, taskId: "member", baseRevision: 1, requestId: "member-reparent", operations: [{ op: "reparent", ids: ["free"], frameId: "b" }] })).rejects.toMatchObject({ code: "TASK_SCOPE_MISMATCH" });
-    await handle("begin_task", { documentId: base.documentId, canvasId: base.canvasId, taskId: "both", label: "Move between pages", scope: { kind: "elements", ids: ["a", "b"] } });
-    await handle("apply_operations", { ...base, taskId: "both", baseRevision: 1, requestId: "reparent", operations: [{ op: "reparent", ids: ["free"], frameId: "b" }] });
-    expect(controller.getSnapshot().document.scene.elements.find(e => e.id === "free")?.frameId).toBe("b");
-  });
-
-  it("starts a bounds task before page creation and follows automatic growth and movement", async () => {
-    const { handle, base, ports, controller } = setup(false);
-    await handle("begin_task", { documentId: base.documentId, canvasId: base.canvasId, taskId: base.taskId, label: "New page", scope: { kind: "bounds", bounds: { x: 0, y: 0, width: 390, height: 100 } } });
-    expect(ports.setPhases).toHaveBeenLastCalledWith({});
-    await handle("apply_operations", { ...base, operations: [
-      { op: "create", element: { id: "page", type: "frame", x: 0, y: 0, width: 390, height: 100 } },
-      { op: "create", element: { id: "content", type: "rectangle", frameId: "page", x: 20, y: 400, width: 100, height: 40 } },
+    await handle("apply_operations", { ...base, baseRevision: 1, requestId: "reparent", label: "Move card", hasMore: true, operations: [
+      { op: "reparent", ids: ["free"], frameId: "b" },
     ] });
-    expect(ports.setPhases).toHaveBeenLastCalledWith({ page: "active" });
-    await handle("apply_operations", { ...base, baseRevision: 1, requestId: "move", operations: [{ op: "move", ids: ["page"], dx: 1000, dy: 0 }] });
-    expect(ports.setPhases).toHaveBeenLastCalledWith({ page: "active" });
-    await handle("apply_operations", { ...base, baseRevision: 2, requestId: "edit-moved", operations: [{ op: "update", id: "content", patch: { backgroundColor: "#abcdef" } }] });
-    expect(controller.getSnapshot().document.scene.elements.find(e => e.id === "page")?.height).toBe(440);
-    await handle("finish_task", { documentId: base.documentId, canvasId: base.canvasId, taskId: base.taskId, status: "completed" });
-    expect(ports.setPhases).toHaveBeenLastCalledWith({});
-    expect(controller.getSnapshot().document.revision).toBe(3);
+    expect(ports.setActivePages).toHaveBeenLastCalledWith(expect.arrayContaining(["a", "b"]));
+    expect(ports.setAiBusy).toHaveBeenLastCalledWith(true);
   });
 
-  it("renews successful batches and identical begin calls but not replayed writes or previews", async () => {
+  it("clears activity immediately on manual edit, manual undo, or manual deletion", async () => {
     vi.useFakeTimers();
-    const { handle, base, ports } = setup(false);
-    const task = { documentId: base.documentId, canvasId: base.canvasId, taskId: base.taskId, label: "Edit", scope: { kind: "document" }, ttlMs: 1000 };
-    await handle("begin_task", task);
-    await vi.advanceTimersByTimeAsync(800);
-    const input = { ...base, operations: [shape] };
-    await handle("apply_operations", input);
-    await vi.advanceTimersByTimeAsync(800);
-    expect((await handle("get_status", {}) as any).tasks).toHaveLength(1);
-    await handle("apply_operations", input);
-    await handle("apply_operations", { ...base, requestId: "preview", baseRevision: 1, dryRun: true, operations: [{ op: "update", id: "free", patch: { x: 10 } }] });
-    await vi.advanceTimersByTimeAsync(200);
-    expect((await handle("get_status", {}) as any).tasks).toEqual([]);
-    await handle("begin_task", task);
-    await vi.advanceTimersByTimeAsync(800);
-    await handle("begin_task", task);
-    await vi.advanceTimersByTimeAsync(800);
-    expect((await handle("get_status", {}) as any).tasks).toHaveLength(1);
-    expect(ports.notify).toHaveBeenCalledTimes(2);
-    await expect(handle("begin_task", { ...task, label: "Different" })).rejects.toMatchObject({ code: "TASK_ID_REUSED" });
-  });
-
-  it.each(["completed", "expired", "restarted"])("rejects an asynchronous edit whose task is %s", async action => {
-    vi.useFakeTimers();
-    const { handle, base, controller, desktop } = setup(false);
-    const task = { documentId: base.documentId, canvasId: base.canvasId, taskId: base.taskId, label: "Edit", scope: { kind: "document" }, ttlMs: 1000 };
-    await handle("begin_task", task);
-    let release!: (value: any) => void;
-    desktop.resolveIconDescriptions.mockImplementationOnce(() => new Promise(resolve => { release = resolve; }));
-    const pending = handle("apply_operations", { ...base, operations: [{ ...shape, iconDescription: "search icon" }] });
-    const rejected = expect(pending).rejects.toMatchObject({ code: "TASK_NOT_ACTIVE" });
-    await Promise.resolve(); await Promise.resolve();
-    if (action === "expired") await vi.advanceTimersByTimeAsync(1000);
-    else {
-      await handle("finish_task", { documentId: base.documentId, canvasId: base.canvasId, taskId: base.taskId, status: "completed" });
-      if (action === "restarted") await handle("begin_task", task);
-    }
-    release([{ description: "search icon", assetRef: "builtin:icon:search-line" }]);
-    await rejected;
-    expect(desktop.insertIconLibraryIcon).not.toHaveBeenCalled();
-    expect(controller.getSnapshot().document.revision).toBe(0);
-  });
-
-  it("keeps a page active until the last task ends and immediately cleans manually deleted targets", async () => {
     const { handle, base, ports, controller } = setup();
-    await handle("apply_operations", { ...base, operations: [{ op: "create", element: { id: "page", type: "frame", x: 0, y: 0, width: 100, height: 100 } }] });
-    await handle("finish_task", { documentId: base.documentId, canvasId: base.canvasId, taskId: base.taskId, status: "completed" });
-    for (const taskId of ["one", "two"]) await handle("begin_task", { documentId: base.documentId, canvasId: base.canvasId, taskId, label: "Edit", scope: { kind: "container", id: "page" } });
-    await handle("finish_task", { documentId: base.documentId, canvasId: base.canvasId, taskId: "one", status: "failed" });
-    expect(ports.setPhases).toHaveBeenLastCalledWith({ page: "active" });
-    expect(controller.commitProjectChange("Human deletion", doc => { doc.scene.elements = []; doc.focusedPageElementId = null; }).ok).toBe(true);
-    expect(ports.setPhases).toHaveBeenLastCalledWith({});
-    expect((await handle("get_status", {}) as any).tasks).toEqual([]);
+    await handle("apply_operations", { ...base, label: "Create pages", hasMore: true, operations: [
+      { op: "create", element: { id: "a", type: "frame", x: 0, y: 0, width: 100, height: 100 } },
+      { op: "create", element: { id: "b", type: "frame", x: 200, y: 0, width: 100, height: 100 } },
+      { ...shape, element: { ...shape.element, id: "child-a", x: 10, y: 10, frameId: "a" } },
+    ] });
+    expect(ports.setActivePages).toHaveBeenLastCalledWith(expect.arrayContaining(["a", "b"]));
+    expect(ports.setAiBusy).toHaveBeenLastCalledWith(true);
+
+    // Manual edit on page A clears A while keeping B active.
+    expect(controller.commitProjectChange("Human edit A", doc => {
+      const child = doc.scene.elements.find(e => e.id === "child-a")!;
+      child.x += 5;
+    }).ok).toBe(true);
+    expect(ports.setActivePages).toHaveBeenLastCalledWith(["b"]);
+    expect(ports.setAiBusy).toHaveBeenLastCalledWith(true);
+
+    // Manual free-canvas element outside pages keeps AI's active page B intact.
+    expect(controller.commitProjectChange("Human free shape", doc => {
+      doc.scene.elements.push({ ...doc.scene.elements.find(e => e.id === "child-a")!, id: "human-free", frameId: null, x: 500, y: 500 });
+    }).ok).toBe(true);
+    expect(ports.setActivePages).toHaveBeenLastCalledWith(["b"]);
+    expect(ports.setAiBusy).toHaveBeenLastCalledWith(true);
+
+    // Manual deletion of the last active page B clears both pages and busy state.
+    expect(controller.commitProjectChange("Human delete B", doc => {
+      doc.scene.elements = doc.scene.elements.filter(e => e.id !== "b");
+    }).ok).toBe(true);
+    expect(ports.setActivePages).toHaveBeenLastCalledWith([]);
+    expect(ports.setAiBusy).toHaveBeenLastCalledWith(false);
+
+    // Manual Cmd+Z (undo) of an AI transaction also clears activity even though transaction.source is "ai".
+    await handle("apply_operations", { ...base, baseRevision: controller.getSnapshot().document.revision, requestId: "edit-a-again", label: "Edit A", hasMore: true, operations: [
+      { op: "update", id: "child-a", patch: { x: 25 } },
+    ] });
+    expect(ports.setActivePages).toHaveBeenLastCalledWith(["a"]);
+    expect(ports.setAiBusy).toHaveBeenLastCalledWith(true);
+    expect(controller.undo()).toBe(true);
+    expect(ports.setActivePages).toHaveBeenLastCalledWith([]);
+    expect(ports.setAiBusy).toHaveBeenLastCalledWith(false);
+  });
+
+  it("tracks reading activity across scoped/unscoped reads, upgrades to editing with label, and expires cleanly", async () => {
+    vi.useFakeTimers();
+    const { handle, base, ports, controller } = setup();
+    await handle("apply_operations", { ...base, hasMore: false, operations: [
+      { op: "create", element: { id: "home", type: "frame", name: "首页", x: 0, y: 0, width: 390, height: 844 } },
+    ] });
+    expect(ports.setAiActivity).toHaveBeenLastCalledWith(null);
+
+    // Status / document outline enters global reading without boxing pages.
+    await handle("get_status", {});
+    expect(ports.setAiActivity).toHaveBeenLastCalledWith({ mode: "reading", label: null, pageIds: [] });
+    expect(ports.setAiBusy).toHaveBeenLastCalledWith(false);
+
+    // Scoped container read highlights that page in reading mode.
+    await handle("query_elements", { documentId: base.documentId, canvasId: base.canvasId, scope: { kind: "container", id: "home" } });
+    expect(ports.setAiActivity).toHaveBeenLastCalledWith({ mode: "reading", label: null, pageIds: ["home"] });
+
+    // Unscoped follow-up read renews the sliding timer while preserving the scoped page.
+    await vi.advanceTimersByTimeAsync(AI_READ_ACTIVITY_TIMEOUT_MS - 1_000);
+    await handle("measure_text", { documentId: base.documentId, canvasId: base.canvasId, text: "Hello" });
+    await vi.advanceTimersByTimeAsync(2_000);
+    expect(ports.setAiActivity).toHaveBeenLastCalledWith({ mode: "reading", label: null, pageIds: ["home"] });
+
+    // Write immediately upgrades reading -> editing and carries the batch label.
+    await handle("apply_operations", { ...base, baseRevision: 1, requestId: "edit-1", label: "绘制顶部搜索区", hasMore: true, operations: [
+      { op: "create", element: { id: "search", type: "rectangle", frameId: "home", x: 16, y: 80, width: 358, height: 44 } },
+    ] });
+    expect(ports.setAiActivity).toHaveBeenLastCalledWith({ mode: "editing", label: "绘制顶部搜索区", pageIds: ["home"] });
+
+    // Reading while editing never downgrades editing to reading.
+    await handle("query_elements", { documentId: base.documentId, canvasId: base.canvasId, scope: { kind: "document" } });
+    expect(ports.setAiActivity).toHaveBeenLastCalledWith({ mode: "editing", label: "绘制顶部搜索区", pageIds: ["home"] });
+
+    // Ending edit clears activity back to null.
+    await handle("apply_operations", { ...base, baseRevision: 2, requestId: "edit-2", label: "完成微调", hasMore: false, operations: [
+      { op: "update", id: "search", patch: { x: 20 } },
+    ] });
+    expect(ports.setAiActivity).toHaveBeenLastCalledWith(null);
+
+    // Standalone read expires after AI_READ_ACTIVITY_TIMEOUT_MS and clears immediately on human edit.
+    await handle("query_elements", { documentId: base.documentId, canvasId: base.canvasId, scope: { kind: "container", id: "home" } });
+    expect(ports.setAiActivity).toHaveBeenLastCalledWith({ mode: "reading", label: null, pageIds: ["home"] });
+    await vi.advanceTimersByTimeAsync(AI_READ_ACTIVITY_TIMEOUT_MS);
+    expect(ports.setAiActivity).toHaveBeenLastCalledWith(null);
+
+    await handle("query_elements", { documentId: base.documentId, canvasId: base.canvasId, scope: { kind: "container", id: "home" } });
+    expect(ports.setAiActivity).toHaveBeenLastCalledWith({ mode: "reading", label: null, pageIds: ["home"] });
+    expect(controller.commitProjectChange("Human edit", doc => {
+      const box = doc.scene.elements.find(e => e.id === "search")!;
+      box.x += 4;
+    }).ok).toBe(true);
+    expect(ports.setAiActivity).toHaveBeenLastCalledWith(null);
   });
 });
 describe("general MCP request handler", () => {
@@ -170,8 +228,8 @@ describe("general MCP request handler", () => {
     } finally { reconcile.mockReset(); }
   });
 
-  it("lets connectors follow covered changes but still scopes direct connector edits", async () => {
-    const { handle, base, controller } = setup();
+  it("re-routes connectors and their labels after bound element edits without lighting up unrelated pages", async () => {
+    const { handle, base, controller, ports } = setup();
     await handle("apply_operations", { ...base, operations: [
       { op: "create", element: { id: "home", type: "frame", x: 0, y: 0, width: 300, height: 300 } },
       { op: "create", element: { id: "detail", type: "frame", x: 400, y: 0, width: 300, height: 300 } },
@@ -179,7 +237,7 @@ describe("general MCP request handler", () => {
       { op: "create", element: { id: "flow", type: "arrow", x: 205, y: 130, width: 190, height: 0, points: [[0, 0], [190, 0]], startBinding: { elementId: "card" }, endBinding: { elementId: "detail" } } },
       { op: "create", element: { id: "flow-label", type: "text", x: 280, y: 110, width: 40, height: 20, text: "go", containerId: "flow" } },
     ] });
-    await handle("finish_task", { documentId: base.documentId, canvasId: base.canvasId, taskId: base.taskId, status: "completed" });
+    handle.clearActivity();
     // Simulates the engine re-routing the connector and its label whenever bindings are maintained.
     const reconcile = vi.mocked(reconcileCanvasBindings);
     reconcile.mockImplementation((before, draft) => {
@@ -188,29 +246,18 @@ describe("general MCP request handler", () => {
         if (previous && current && current.y === previous.y) Object.assign(current, { y: previous.y + 1 });
       }
     });
-    const page = async (taskId: string, id: string) => handle("begin_task", { documentId: base.documentId, canvasId: base.canvasId, taskId, label: `Edit ${id}`, scope: { kind: "container", id } });
     try {
-      await page("home-task", "home");
       let revision = 1;
-      const write = (taskId: string, requestId: string, operations: unknown[]) => handle("apply_operations", { ...base, taskId, baseRevision: revision, requestId, operations });
-      const moved = await write("home-task", "move-card", [{ op: "move", ids: ["card"], dx: 0, dy: 40 }]) as any;
+      const write = (requestId: string, label: string, operations: unknown[]) => handle("apply_operations", { ...base, baseRevision: revision, requestId, label, hasMore: true, operations });
+      const moved = await write("move-card", "Move card", [{ op: "move", ids: ["card"], dx: 0, dy: 40 }]) as any;
       revision = moved.revision;
       expect(moved.affected.updatedIds).toEqual(expect.arrayContaining(["card", "flow", "flow-label"]));
       expect(controller.getSnapshot().document.scene.elements.find(e => e.id === "flow")?.y).toBe(131);
+      expect(ports.setActivePages).toHaveBeenLastCalledWith(["home"]);
 
-      await page("detail-task", "detail");
-      const grown = await write("detail-task", "grow-detail", [{ op: "create", element: { id: "more", type: "rectangle", frameId: "detail", x: 420, y: 560, width: 100, height: 40 } }]) as any;
+      const grown = await write("grow-detail", "Grow detail", [{ op: "create", element: { id: "more", type: "rectangle", frameId: "detail", x: 420, y: 560, width: 100, height: 40 } }]) as any;
       revision = grown.revision;
       expect(grown.frameHeightChanges).toEqual([{ frameId: "detail", previousHeight: 300, height: 600 }]);
-
-      for (const [requestId, operations] of [
-        ["recolor-flow", [{ op: "update", id: "flow", patch: { strokeColor: "#e03131" } }]],
-        ["relabel-flow", [{ op: "update", id: "flow-label", patch: { text: "open" } }]],
-        ["move-other-page", [{ op: "move", ids: ["more"], dx: 0, dy: 10 }]],
-      ] as const) {
-        await expect(write("home-task", requestId, [...operations])).rejects.toMatchObject({ code: "TASK_SCOPE_MISMATCH" });
-      }
-      expect(controller.getSnapshot().document.revision).toBe(revision);
     } finally { reconcile.mockReset(); }
   });
 
@@ -296,7 +343,6 @@ describe("general MCP request handler", () => {
     await handle("switch_canvas", { documentId: base.documentId, canvasId: created.nodeId });
     await expect(handle("apply_operations", { ...base, baseRevision: 1, operations: [shape] })).rejects.toMatchObject({ code: "CANVAS_MISMATCH" });
     expect(controller.getSnapshot().document.revision).toBe(1);
-    await handle("begin_task", { documentId: base.documentId, canvasId: created.nodeId, taskId: base.taskId, label: "New canvas edit", scope: { kind: "document" } });
     await handle("apply_operations", { ...base, canvasId: created.nodeId, baseRevision: 1, operations: [shape] });
     expect(controller.getSnapshot().document.canvases[base.canvasId].scene.elements).toEqual([]);
   });
@@ -322,7 +368,7 @@ describe("general MCP request handler", () => {
     const logo = readFileSync(new URL("../../../placeholder-library/image-placeholder-logo.svg", import.meta.url)).toString("base64");
     desktop.insertImagePlaceholder.mockResolvedValueOnce({ asset: { id: "logo-asset", kind: "svg", fileName: "image-placeholder-logo.svg", relativePath: "assets/logo.svg", mimeType: "image/svg+xml", width: 24, height: 24, size: 250, sha256: "0".repeat(64), createdAt: "" }, data: logo, copied: true });
     await handle("apply_operations", { ...base, operations: [{ op: "create", element: { id: "frame", type: "frame", x: 100, y: 50, width: 400, height: 500 } }] });
-    example.taskId = base.taskId; example.documentId = base.documentId; example.canvasId = base.canvasId; example.baseRevision = 1; example.coordinateSpace.id = "frame";
+    example.documentId = base.documentId; example.canvasId = base.canvasId; example.baseRevision = 1; example.coordinateSpace.id = "frame";
     for (const op of example.operations) if (op.element) op.element.frameId = "frame";
     const result = await handle("apply_operations", example) as any;
     const elements = controller.getSnapshot().document.scene.elements;
@@ -419,15 +465,10 @@ describe("general MCP request handler", () => {
     const delta = await handle("get_changes", { documentId: base.documentId, canvasId: base.canvasId, sinceRevision: 1 }) as any;
     expect(delta.changes[0].updatedIds).toContain("free");
   });
-  it("tasks on arbitrary bounds expire without editing content or creating frames", async () => {
-    vi.useFakeTimers();
-    const { handle, base, controller } = setup(false);
-    await handle("begin_task", { documentId: base.documentId, canvasId: base.canvasId, taskId: "task", label: "Diagram", scope: { kind: "bounds", bounds: { x: 0, y: 0, width: 100, height: 100 } }, ttlMs: 1000 });
-    expect(controller.getSnapshot().document.revision).toBe(0);
-    expect((await handle("get_status", {}) as any).tasks).toHaveLength(1);
-    await vi.advanceTimersByTimeAsync(1000);
-    expect((await handle("get_status", {}) as any).tasks).toHaveLength(0);
-    expect(controller.getSnapshot().document.scene.elements).toEqual([]);
+  it("rejects removed task methods cleanly", async () => {
+    const { handle, base } = setup();
+    await expect(handle("begin_task" as any, { documentId: base.documentId, canvasId: base.canvasId })).rejects.toMatchObject({ code: "METHOD_NOT_FOUND" });
+    await expect(handle("finish_task" as any, { documentId: base.documentId, canvasId: base.canvasId })).rejects.toMatchObject({ code: "METHOD_NOT_FOUND" });
   });
   it("history protects human edits and undo/redo uses monotonic revisions", async () => {
     const { handle, base, controller } = setup();
@@ -487,17 +528,6 @@ describe("general MCP request handler", () => {
     expect(controller.getSnapshot().document.assets).toEqual([]);
     expect(ports.preloadAssets).not.toHaveBeenCalled();
   });
-  it("cleans a task safely when its target was removed manually", async () => {
-    vi.useFakeTimers();
-    const { handle, base, controller } = setup();
-    await handle("apply_operations", { ...base, operations: [shape] });
-    await handle("finish_task", { documentId: base.documentId, canvasId: base.canvasId, taskId: base.taskId, status: "completed" });
-    await handle("begin_task", { documentId: base.documentId, canvasId: base.canvasId, taskId: "target-task", label: "Edit", scope: { kind: "elements", ids: ["free"] }, ttlMs: 1000 });
-    controller.commitProjectChange("Delete", draft => { draft.scene.elements = []; });
-    await vi.advanceTimersByTimeAsync(1000);
-    expect((await handle("get_status", {}) as any).tasks).toHaveLength(0);
-  });
-
   it("keeps capability discovery compact and exposes schemas on request", async () => {
     const { handle } = setup();
     const summary = await handle("get_capabilities", {}) as any;

@@ -40,7 +40,7 @@ export function buildMcpGuide(info: McpConnectionInfo | null, t: Translate) {
     {
       title: t("4. 可选：产品草图 Skill"), paragraphs: [
         t("MCP 连接不依赖 Skill。需要产品草图工作方法时，读取下方目录中的 SKILL.md 及引用文件；需要安装时，将整个目录复制到你支持的 Skill 目录。"),
-        t("实际编辑前先调用 get_capabilities 了解能力和限制，再调用 begin_task；按最新 revision 提交修改，完成验证后调用 finish_task。"),
+        t("实际编辑前先调用 get_capabilities 了解能力和限制，按最新 revision 提交修改并完成验证。"),
       ], code: info?.skillPath,
     },
   ];

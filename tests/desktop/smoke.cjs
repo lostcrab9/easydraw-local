@@ -25,7 +25,7 @@ exports.runDesktopSmoke = async ({ mainWindow, smokeUserData, isolatedLiveSmokeM
       `);
       const localOnly = await mainWindow.webContents.executeJavaScript(`
         !document.querySelector(".share-status-control, .share-dialog, .account-dialog") &&
-        !Object.keys(window.easydrawDesktop || {}).some(name => /share|account|registration|password/i.test(name))
+        !Object.keys(window.easydrawDesktop || {}).some(name => /share|account|registration|password|update(?!Skills)/i.test(name))
       `);
       if (!localOnly) throw new Error("Local-only desktop must not expose cloud UI or APIs");
       if (isolatedLiveSmokeMode) {
@@ -33,6 +33,8 @@ exports.runDesktopSmoke = async ({ mainWindow, smokeUserData, isolatedLiveSmokeM
         if (!ready) throw new Error("Desktop startup did not reach the workbench");
         if (process.env.EASYDRAW_MCP_SMOKE === "1") {
           await require("./mcp-integration-smoke.cjs").run(mainWindow, smokeUserData);
+        } else if (process.env.EASYDRAW_OFFLINE_HTML_SMOKE === "1") {
+          await require("./offline-html-smoke.cjs").run(mainWindow, smokeUserData);
         } else {
           // Explicit test-only authorization inside this isolated desktop instance.
           await mainWindow.webContents.executeJavaScript(`window.easydrawDesktop.setMcpEnabled(true)`);
